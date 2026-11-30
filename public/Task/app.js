@@ -377,6 +377,43 @@ function fromIndiaInput(value) {
 
 function seed() { return cloudEmpty(); }
 
+const sharedChatWorkSeed = [
+  {key:'mk-pandey', name:'MK Pandey', updates:['Partition', 'Kameshwar', '₹15,000']},
+  {key:'wallicon', name:'Wallicon', updates:['Wallpaper', 'Payment done', 'Dispatch']},
+  {key:'anil-kumar', name:'Anil Kumar', updates:['Sliding door', 'Costing']},
+  {key:'tulsi-hospital', name:'Tulsi Hospital', updates:['PVC contractor', '3D visit', 'कल काम खत्म हो जाएगा']},
+  {key:'rohit-dixit', name:'Rohit Dixit', updates:['MS Pipe', 'CNC Jali', 'Estimate'], pinned:true},
+  {key:'jaikesh', name:'Jaikesh', updates:['Catalogue', 'Received'], done:true}
+];
+
+function mergeSharedChatWorkSeed() {
+  let changed=false;
+  for (const imported of sharedChatWorkSeed) {
+    const current=working.records.find(record=>normalize(record.name)===normalize(imported.name));
+    if (!current) {
+      const record=makeRecord(imported.name, imported.updates.map((text,index)=>
+        makeUpdate(text, [], null, 'shared-chat:'+imported.key+':update:'+index)
+      ), '', 'shared-chat:'+imported.key);
+      record.done=Boolean(imported.done);
+      record.pinned=Boolean(imported.pinned);
+      queue.push({...operation('create',{record}),id:'shared-chat-import:'+imported.key+':create'});
+      changed=true;
+      continue;
+    }
+    const existing=new Set(current.updates.filter(isVisible).map(update=>normalize(update.text)));
+    imported.updates.forEach((text,index)=>{
+      if (existing.has(normalize(text))) return;
+      queue.push({...operation('append',{
+        recordId:current.id,
+        update:makeUpdate(text, [], null, 'shared-chat:'+imported.key+':update:'+index)
+      }),id:'shared-chat-import:'+imported.key+':update:'+index});
+      changed=true;
+    });
+  }
+  if (changed) recompute();
+  return changed;
+}
+
 function summarize(operation, record) {
   if (operation.type === 'create') return 'Added work';
   if (operation.type === 'append') return 'Added update';
@@ -623,6 +660,7 @@ async function bootEmbeddedRegister() {
   queue=await readStorage(queueKey)||[];
   online=false;
   recompute();
+  if(mergeSharedChatWorkSeed()) await rememberQueue();
   grantCloudAccess();
   refreshView(true);
 }
