@@ -1,0 +1,209 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Work Register</title>
+<style>html{color-scheme:light dark}body{margin:0;padding:8px;background:light-dark(#f2f5f2,#141815)}#work-register-complete{max-width:760px;margin:auto}</style>
+</head><body><div id="work-register-complete" class="viz-dotted-background" data-surface="android">
+  <section id="work-register-login" class="register cloud-login" aria-label="Work Register sign-in">
+    <header class="register-header">
+      <span class="register-mark" aria-hidden="true">▤</span>
+      <div><h2>Work Register</h2><p>Team Edition</p></div>
+    </header>
+    <form class="panel" data-form="cloud-login">
+      <label>Email<input name="email" type="email" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+      <div class="actions">
+        <button type="button" data-action="submit-form" class="primary">Sign in</button>
+        <button type="button" data-action="cloud-signup" class="tool-button">Create account</button>
+      </div>
+      <p class="login-message secondary" role="status"></p>
+    </form>
+    <p class="secondary">Use your approved Work Register email.</p>
+  </section>
+  <section class="register" aria-label="Work Register" hidden>
+    <header class="register-header">
+      <span class="register-mark"><i data-lucide="clipboard-pen-line" aria-hidden="true"></i></span>
+      <div><h2>Work Register</h2><p class="cloud-account">Team Edition</p></div>
+      <button type="button" class="menu-button cursor-interaction" data-action="menu" aria-expanded="false" aria-controls="wr-tools"><i data-lucide="menu" aria-hidden="true">☰</i> Menu <span class="menu-count" hidden></span></button>
+    </header>
+    <section class="tools panel" id="wr-tools" aria-label="Register menu" hidden></section>
+    <p class="connection-note secondary" role="status" hidden></p>
+    <div class="filters" role="group" aria-label="Filter work by status">
+      <button type="button" class="cursor-interaction" data-filter="all" aria-pressed="true"><strong>0</strong>Total</button>
+      <button type="button" class="cursor-interaction" data-filter="pending" aria-pressed="false"><strong>0</strong>Pending</button>
+      <button type="button" class="cursor-interaction" data-filter="completed" aria-pressed="false"><strong>0</strong>Completed</button>
+    </div>
+    <input type="search" class="search" placeholder="Search client, work or update…" aria-label="Search client, work or update">
+    <p class="notice" role="status" hidden></p>
+    <div class="records" aria-label="Work entries"></div>
+    <form class="add-form panel" hidden>
+      <label>Client name<input name="client" required></label>
+      <label>First update<input name="update"></label>
+      <label class="new-assignee">Assign to<select name="assignee"></select></label>
+      <div class="actions">
+        <button type="button" data-action="submit-form" class="primary cursor-interaction">Add work</button>
+        <button type="button" class="cursor-interaction" data-action="cancel-add">Cancel</button>
+      </div>
+    </form>
+    <button type="button" class="primary add-button cursor-interaction" data-action="show-add"><i data-lucide="plus" aria-hidden="true"></i> Add New Work</button>
+    <input type="file" class="attachment-input" multiple hidden>
+    <input type="file" class="import-input" hidden>
+    <input type="file" class="restore-input" accept=".zip,application/zip" hidden>
+  </section>
+</div>
+<style>
+  #work-register-complete {
+    color-scheme: light dark;
+    --paper: light-dark(#ffffff, #1e211f);
+    --ink: light-dark(#202522, #f2f5f3);
+    --muted: light-dark(#525d56, #bdc7bf);
+    --line: light-dark(#e3e8e4, #424b45);
+    --wash: light-dark(#f2f5f2, #2c352f);
+    --green: light-dark(#236748, #9ee4bd);
+    --blue: light-dark(#285a88, #9fcbf1);
+    --gold: light-dark(#895414, #f4c17d);
+    --solid: light-dark(#222b25, #e8f0ea);
+    --on-solid: light-dark(#ffffff, #17221a);
+    padding: 6px;
+    font: 14px/1.4 system-ui, sans-serif;
+  }
+  #work-register-complete * { box-sizing: border-box; }
+  #work-register-complete [hidden] { display: none !important; }
+  #work-register-complete .register {
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 20px; padding: 16px;
+  }
+  #work-register-complete button, #work-register-complete select,
+  #work-register-complete input { font: inherit; color: inherit; }
+  #work-register-complete button { background: transparent; border: 0; padding: 0; }
+  #work-register-complete button, #work-register-complete .client label { touch-action: manipulation; }
+  #work-register-complete h2,
+  #work-register-complete p { margin: 0; }
+  #work-register-complete h2 { font-size: 21px; font-weight: 650; }
+  #work-register-complete .register-header,
+  #work-register-complete .client,
+  #work-register-complete .actions { display: flex; align-items: center; gap: 8px; }
+  #work-register-complete .register-header p,
+  #work-register-complete .secondary { color: var(--muted); }
+  #work-register-complete .register-mark {
+    flex: 0 0 42px; height: 42px; display: grid; place-items: center;
+    color: var(--green); background: var(--wash); border-radius: 12px;
+  }
+  #work-register-complete .register-mark svg { width: 21px; height: 21px; }
+  #work-register-complete .filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 14px 0 10px; }
+  #work-register-complete .filters button { display: grid; justify-items: center; border-radius: 10px; padding: 6px 2px; color: var(--muted); }
+  #work-register-complete .filters strong { color: var(--ink); font-size: 22px; font-variant-numeric: tabular-nums; }
+  #work-register-complete .filters [data-filter="completed"] strong { color: var(--green); }
+  #work-register-complete .filters [aria-pressed="true"] { background: var(--wash); }
+  #work-register-complete .search {
+    width: 100%; border: 1px solid var(--line); background: var(--paper);
+    border-radius: 24px; padding: 8px 12px; margin-bottom: 11px;
+  }
+  #work-register-complete .record { padding: 10px 0 11px; border-top: 1px solid var(--line); }
+  #work-register-complete .client { gap: 7px; }
+  #work-register-complete .client label { display: grid; width: 24px; min-height: 36px; place-items: center; }
+  #work-register-complete .client input { width: 17px; height: 17px; margin: 0; accent-color: var(--solid); }
+  #work-register-complete .client button { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; min-height: 36px; text-align: left; }
+  #work-register-complete .updates { display: flex; flex-wrap: wrap; gap: 0 4px; align-items: center; padding-left: 31px; }
+  #work-register-complete .update,
+  #work-register-complete .compose { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; gap: 3px; }
+  #work-register-complete .update { flex-wrap: wrap; }
+  #work-register-complete .compose { flex: 1 1 145px; }
+  #work-register-complete .phrase { min-height: 32px; text-align: left; overflow-wrap: anywhere; }
+  #work-register-complete .completed .phrase,
+  #work-register-complete .completed .client button { text-decoration: line-through; color: var(--muted); }
+  #work-register-complete .arrow { color: var(--muted); flex: 0 0 auto; }
+  #work-register-complete .oval {
+    display: flex; flex: 1; align-items: center; min-width: 0;
+    background: var(--wash); border: 1px solid var(--line); border-radius: 22px; padding-left: 10px;
+  }
+  #work-register-complete .oval input { background: transparent; border: 0; width: 100%; min-width: 0; padding: 6px 0; }
+  #work-register-complete .editor { width: 138px; max-width: 100%; background: var(--wash); border: 1px solid var(--line); border-radius: 18px; padding: 6px 8px; }
+  #work-register-complete .icon-button { display: inline-grid; place-items: center; width: 28px; height: 34px; flex: 0 0 auto; color: var(--muted); }
+  #work-register-complete .icon-button svg,
+  #work-register-complete .client svg,
+  #work-register-complete .add-button svg { width: 15px; height: 15px; }
+  #work-register-complete .attachment { color: var(--blue); }
+  #work-register-complete .reminder { color: var(--gold); }
+  #work-register-complete .panel { display: grid; gap: 8px; margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--wash); }
+  #work-register-complete .panel label { display: grid; gap: 4px; min-width: 0; }
+  #work-register-complete .panel input, #work-register-complete .panel select { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; width: 100%; min-width: 0; padding: 7px; }
+  #work-register-complete .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+  #work-register-complete .date-time { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #work-register-complete .actions { flex-wrap: wrap; }
+  #work-register-complete .primary { background: var(--solid); color: var(--on-solid); border-radius: 22px; padding: 8px 14px; }
+  #work-register-complete .add-button { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; width: 100%; }
+  #work-register-complete .attachment-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  #work-register-complete .attachment-list button { color: var(--blue); text-align: left; padding: 5px 8px; border-radius: 8px; overflow-wrap: anywhere; }
+  #work-register-complete .attachment-list button[aria-pressed="true"] { background: var(--paper); }
+  #work-register-complete .file-preview { min-width: 0; overflow-wrap: anywhere; }
+  #work-register-complete .file-preview canvas { display: block; max-width: 100%; max-height: 245px; height: auto; margin: 0 auto; border-radius: 8px; }
+  #work-register-complete .sample-jali {
+    height: 115px; border-radius: 8px; margin-bottom: 6px; background-color: var(--paper);
+    background-image: repeating-linear-gradient(45deg, transparent 0 10px, var(--green) 10px 12px, transparent 12px 22px),
+      repeating-linear-gradient(-45deg, transparent 0 10px, var(--green) 10px 12px, transparent 12px 22px);
+  }
+  #work-register-complete .notice,
+  #work-register-complete .empty { padding: 8px 0; color: var(--muted); }
+  @media (max-width: 420px) {
+    #work-register-complete { padding: 2px; }
+    #work-register-complete .register { padding: 11px; }
+    #work-register-complete .updates { padding-left: 23px; }
+    #work-register-complete .compose { flex-basis: 100%; }
+  }
+  @media (pointer: coarse) {
+    #work-register-complete .icon-button { width: 44px; height: 44px; }
+    #work-register-complete .phrase, #work-register-complete .client label,
+    #work-register-complete .client button, #work-register-complete .add-button { min-height: 44px; }
+    #work-register-complete input:not([type="checkbox"]) { font-size: 16px; }
+  }
+  #work-register-complete .menu-button { display: flex; gap: 4px; align-items: center; margin-left: auto; min-height: 40px; padding: 0 5px; color: var(--green); }
+  #work-register-complete .menu-button svg { width: 16px; height: 16px; }
+  #work-register-complete .menu-count { color: var(--gold); }
+  #work-register-complete .connection-note { padding-top: 8px; }
+  #work-register-complete .tools-nav { display: flex; flex-wrap: wrap; gap: 4px; }
+  #work-register-complete .tools-nav button, #work-register-complete .tool-button {
+    border: 1px solid var(--line); border-radius: 9px; min-height: 38px; padding: 6px 9px; text-align: left;
+  }
+  #work-register-complete .tools-nav button[aria-current="page"] { background: var(--paper); color: var(--green); }
+  #work-register-complete .tool-body { display: grid; gap: 8px; }
+  #work-register-complete .tool-body form { display: grid; gap: 8px; }
+  #work-register-complete .tool-body h3 { font-size: 15px; margin: 4px 0 0; }
+  #work-register-complete .panel .check-line { display: flex; align-items: center; gap: 8px; }
+  #work-register-complete .panel .check-line input { width: auto; }
+  #work-register-complete .tool-list { list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; }
+  #work-register-complete .tool-list li { padding: 8px 0; border-top: 1px solid var(--line); }
+  #work-register-complete .tool-list p { margin: 2px 0; }
+  #work-register-complete .file-preview img, #work-register-complete .file-preview video {
+    display: block; max-width: 100%; max-height: 250px; margin: 0 auto; border-radius: 8px;
+  }
+  #work-register-complete .file-preview { overflow: auto; }
+  #work-register-complete .file-preview audio { display: block; width: 100%; }
+  #work-register-complete .file-preview iframe { width: 100%; height: 250px; border: 1px solid var(--line); }
+  #work-register-complete .zoomed img { max-width: none; max-height: none; width: 180%; }
+  #work-register-complete .file-preview.zoomed canvas { max-width: none; max-height: none; width: 180%; }
+  #work-register-complete .file-preview:not(.zoomed) canvas { touch-action: pan-y; }
+  #work-register-complete .zoomed .sample-jali { width: 180%; height: 190px; }
+  #work-register-complete .assignment { color: var(--muted); margin-left: auto; font-size: 12px; }
+  #work-register-complete .oval .icon-button { margin-right: 2px; }
+  #work-register-complete .update .chunk { display: inline-flex; align-items: center; gap: 4px; }
+  #work-register-complete .compose .arrow { min-width: 18px; height: 34px; }
+  #work-register-complete .record.completed .arrow { text-decoration: line-through; }
+  #work-register-complete .client .phrase { min-width: 0; }
+  #work-register-complete .media-position { min-width: 44px; text-align: center; }
+  #work-register-complete .notice:not([hidden]) { margin-top: 4px; }
+  @media (max-width: 420px) {
+    #work-register-complete .register-header { gap: 6px; }
+    #work-register-complete .register-mark { flex-basis: 33px; height: 33px; }
+    #work-register-complete .register-header h2 { font-size: 18px; }
+    #work-register-complete .register-header p { font-size: 12px; }
+    #work-register-complete .update .icon-button { width: 36px; }
+    #work-register-complete .date-time { grid-template-columns: 1fr; }
+  }
+  #work-register-complete .cloud-login { display:grid; gap:10px; }
+  #work-register-complete .cloud-login input { box-sizing:border-box; width:100%; min-height:44px; }
+  #work-register-complete .cloud-login .panel { display:grid; gap:12px; }
+  #work-register-complete .cloud-login .actions { flex-wrap:wrap; }
+</style>
+
+<script src="/Task/app.js" defer></script></body></html>

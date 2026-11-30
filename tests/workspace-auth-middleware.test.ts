@@ -75,4 +75,12 @@ describe("workspace auth middleware", () => {
       expect(legalResponse.headers.get("location")).toBeNull();
     }
   });
+
+  test("lets Work Register authenticate itself under /Task", () => {
+    for (const path of ["/Task", "/Task/", "/Task/index.html", "/Task/app.js"]) {
+      const response = middleware(new NextRequest(`${origin}${path}`));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+    }
+  });
 });

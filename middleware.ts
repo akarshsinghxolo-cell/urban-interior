@@ -92,7 +92,12 @@ export function middleware(request: NextRequest) {
     return applyCors(NextResponse.next(), cors);
   }
 
-  if (PUBLIC.has(path) || path.startsWith("/_next/")) {
+  if (
+    PUBLIC.has(path) ||
+    path.startsWith("/_next/") ||
+    path === "/Task" ||
+    path.startsWith("/Task/")
+  ) {
     return applyCors(NextResponse.next(), cors);
   }
 
