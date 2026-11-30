@@ -2,9 +2,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Work Register</title>
-<style>html{color-scheme:light dark}body{margin:0;padding:8px;background:light-dark(#f2f5f2,#141815)}#work-register-complete{max-width:760px;margin:auto}</style>
+<style>html{color-scheme:light dark}body{margin:0;background:transparent}#work-register-complete{width:100%;margin:0}</style>
 </head><body><div id="work-register-complete" class="viz-dotted-background" data-surface="android">
-  <section id="work-register-login" class="register cloud-login" aria-label="Work Register sign-in">
+  <section id="work-register-login" class="register cloud-login" aria-label="Work Register sign-in" hidden>
     <header class="register-header">
       <span class="register-mark" aria-hidden="true">▤</span>
       <div><h2>Work Register</h2><p>Team Edition</p></div>
@@ -54,24 +54,24 @@
 <style>
   #work-register-complete {
     color-scheme: light dark;
-    --paper: light-dark(#ffffff, #1e211f);
-    --ink: light-dark(#202522, #f2f5f3);
-    --muted: light-dark(#525d56, #bdc7bf);
-    --line: light-dark(#e3e8e4, #424b45);
-    --wash: light-dark(#f2f5f2, #2c352f);
-    --green: light-dark(#236748, #9ee4bd);
-    --blue: light-dark(#285a88, #9fcbf1);
+    --paper: light-dark(#ffffff, #111827);
+    --ink: light-dark(#0f172a, #f8fafc);
+    --muted: light-dark(#64748b, #94a3b8);
+    --line: light-dark(#dbe3ee, #334155);
+    --wash: light-dark(#f5f7fb, #1e293b);
+    --green: light-dark(#0f766e, #5eead4);
+    --blue: light-dark(#1d4ed8, #93c5fd);
     --gold: light-dark(#895414, #f4c17d);
     --solid: light-dark(#222b25, #e8f0ea);
     --on-solid: light-dark(#ffffff, #17221a);
-    padding: 6px;
+    padding: 0;
     font: 14px/1.4 system-ui, sans-serif;
   }
   #work-register-complete * { box-sizing: border-box; }
   #work-register-complete [hidden] { display: none !important; }
   #work-register-complete .register {
     background: var(--paper); color: var(--ink); border: 1px solid var(--line);
-    border-radius: 20px; padding: 16px;
+    border-radius: 0; padding: 16px;
   }
   #work-register-complete button, #work-register-complete select,
   #work-register-complete input { font: inherit; color: inherit; }

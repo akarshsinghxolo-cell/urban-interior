@@ -1,6 +1,7 @@
 export type ModuleRenderer =
   | "daily-work"
   | "customer-desk"
+  | "work-register"
   | "customer-work-required"
   | "site-execution"
   | "tasks"
@@ -148,6 +149,15 @@ export const MODULE_GROUPS: ModuleGroup[] = [
             hint: "Customer requirements with All, Active, Won and Lost filters",
           },
         ],
+      },
+      {
+        id: "workRegister",
+        label: "Work Register",
+        description: "Client work, updates, attachments and reminders",
+        icon: "📋",
+        renderer: "work-register",
+        dataSource: "none",
+        submodules: [],
       },
       {
         id: "workdesk",
@@ -607,6 +617,7 @@ export const MODULE_GROUPS: ModuleGroup[] = [
 
 const MODULE_DISPLAY_ORDER = [
   "customerDesk",
+  "workRegister",
   "workdesk",
   "fieldOperations",
   "siteExecution",

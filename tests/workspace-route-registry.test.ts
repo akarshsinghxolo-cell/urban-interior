@@ -30,6 +30,7 @@ describe("workspace route registry", () => {
 
   test("uses professional canonical paths instead of implementation IDs", () => {
     expect(workspacePathForModule("customerDesk")).toBe("/workspace/customers");
+    expect(workspacePathForModule("workRegister")).toBe("/workspace/work-register");
     expect(workspacePathForModule("siteExecution")).toBe("/workspace/sites");
     expect(workspacePathForModule("procurementInventory")).toBe("/workspace/procurement");
     expect(workspacePathForModule("financeDesk")).toBe("/workspace/finance");

@@ -17,6 +17,7 @@ import { WorkspaceAccessDenied } from "./WorkspaceAccessDenied";
 
 const DailyWork = React.lazy(() => import("./modules/DailyWork").then((module) => ({ default: module.DailyWork })));
 const CustomerDesk = React.lazy(() => import("./modules/CustomerDesk").then((module) => ({ default: module.CustomerDesk })));
+const WorkRegisterModule = React.lazy(() => import("./modules/WorkRegisterModule").then((module) => ({ default: module.WorkRegisterModule })));
 const SiteExecutionModule = React.lazy(() => import("./modules/SiteExecutionModule").then((module) => ({ default: module.SiteExecutionModule })));
 const DrawingsModule = React.lazy(() => import("./modules/DrawingsExecutionModules").then((module) => ({ default: module.DrawingsModule })));
 const ExecutionLogsModule = React.lazy(() => import("./modules/DrawingsExecutionModules").then((module) => ({ default: module.ExecutionLogsModule })));
@@ -177,6 +178,7 @@ function WorkspaceModuleRouter({ moduleId }: { moduleId: string }) {
     switch (route.renderer) {
         case "daily-work": return <DailyWork />;
         case "customer-desk": return <CustomerDesk />;
+        case "work-register": return <WorkRegisterModule />;
         case "customer-work-required": return <CustomerWorkRequiredWorkspace filterPresets={route.filterPresets} />;
         case "site-execution": return <SiteExecutionModule/>;
         case "tasks": return <TasksFollowups moduleId={activeModuleId} submoduleFilter={route.filter} filterPresets={route.filterPresets} dataSource={route.dataSource}/>;

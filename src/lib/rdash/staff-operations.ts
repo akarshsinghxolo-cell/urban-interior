@@ -239,7 +239,7 @@ export function normalizeStaffPermissions(input: unknown[] | undefined): StaffPe
 
 const ROUTE_PERMISSION_BY_ID: Record<string, string> = {
   workdesk: "workspace", today: "workspace", conversationInbox: "media", unifiedThreadInbox: "media", calendarRecurring: "tasks", tasks: "tasks", blockedRisks: "approvals", approvals: "approvals",
-  customerDesk: "customers", customerWorkRequired: "customers",
+  customerDesk: "customers", workRegister: "workspace", customerWorkRequired: "customers",
   siteExecution: "sites", siteAreas: "sites", siteWorkRequired: "work", siteContractorBids: "workOrders", siteWorkOrders: "workOrders", boq: "boqs",
   quotationDesk: "quotations", quotationDrafts: "quotations", quotationSent: "quotations", quotationAccepted: "quotations", quotationConfig: "quotations",
   fieldOperations: "visits", visitProofs: "visits", fieldMode: "visits", gpsTracking: "gps",

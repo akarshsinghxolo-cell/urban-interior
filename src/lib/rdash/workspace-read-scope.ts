@@ -42,6 +42,7 @@ function buildModuleScopeMap(): Map<string, ModuleWorkspaceReadScope> {
   const map = new Map<string, ModuleWorkspaceReadScope>();
   [
     "customerDesk",
+    "workRegister",
     "customerWorkRequired",
     "salesPipeline",
     "lostClosedReview",

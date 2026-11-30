@@ -3,8 +3,9 @@ import { expect, test } from "vitest";
 import { ALL_MODULES } from "@/lib/rdash/modules";
 
 test("places Customer Desk first and keeps Sort before Filter", () => {
-  expect(ALL_MODULES.slice(0, 2).map((module) => module.id)).toEqual([
+  expect(ALL_MODULES.slice(0, 3).map((module) => module.id)).toEqual([
     "customerDesk",
+    "workRegister",
     "workdesk",
   ]);
 

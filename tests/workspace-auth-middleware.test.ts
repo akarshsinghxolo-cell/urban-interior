@@ -76,11 +76,11 @@ describe("workspace auth middleware", () => {
     }
   });
 
-  test("lets Work Register authenticate itself under /Task", () => {
+  test("protects the embedded Work Register with the Urban Castle session", () => {
     for (const path of ["/Task", "/Task/", "/Task/index.html", "/Task/app.js"]) {
       const response = middleware(new NextRequest(`${origin}${path}`));
-      expect(response.status).toBe(200);
-      expect(response.headers.get("location")).toBeNull();
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toContain("/signin");
     }
   });
 });

@@ -22,6 +22,7 @@ export interface WorkspaceRouteMatch {
 const ROUTE_DEFINITIONS: readonly WorkspaceRouteDefinition[] = [
   { moduleId: "workdesk", canonicalPath: "/workspace" },
   { moduleId: "customerDesk", canonicalPath: "/workspace/customers" },
+  { moduleId: "workRegister", canonicalPath: "/workspace/work-register" },
   { moduleId: "customerWorkRequired", canonicalPath: "/workspace/customers/work-required" },
   { moduleId: "salesPipeline", canonicalPath: "/workspace/sales" },
   { moduleId: "lostClosedReview", canonicalPath: "/workspace/sales/lost-closed-review" },
