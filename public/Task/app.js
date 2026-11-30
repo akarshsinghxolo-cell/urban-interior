@@ -1303,18 +1303,18 @@ const voiceModes = {
   mixed: {label: 'Hinglish', language: 'hi-IN', demo: 'CNC Jali का estimate आज भेजना है'}
 };
 let voiceMode = owns(voiceModes, safeSession.read('voice')) ? safeSession.read('voice') : 'mixed';
-let recognition = null;
+let voiceCapture = null;
 
 function voicePanel() {
   return '<div class="panel-heading"><strong>Voice input</strong>' +
     iconButton('close-panel', 'Close panel', 'x', '×') + '</div><label>Dictation language<select class="voice-language">' +
     Object.entries(voiceModes).map(([key, mode]) => '<option value="' + key + '"' + (key === voiceMode ? ' selected' : '') +
       '>' + mode.label + '</option>').join('') + '</select></label><div class="actions">' +
-    (chatPreview ? '' : toolButton('start-voice', recognition ? 'Stop listening' : 'Start listening')) +
+    (chatPreview ? '' : toolButton('start-voice', voiceCapture ? 'Stop listening' : 'Start listening')) +
     toolButton('demo-voice', 'Try sample dictation') + '</div><p class="secondary" role="status">' +
     escape(panel.voiceStatus || (chatPreview
       ? 'Use your keyboard’s microphone or open the Chrome version for live dictation.'
-      : 'You can also use your keyboard’s microphone in the update box.')) + '</p>';
+      : 'Record up to 60 seconds. OpenAI will convert your speech into text.')) + '</p>';
 }
 
 function panelMarkup(record) {
@@ -1403,7 +1403,7 @@ function openEditor(record, update) {
 }
 
 function closeRecordPanel() {
-  if (recognition) recognition.stop();
+  if (voiceCapture?.recorder.state === 'recording') voiceCapture.recorder.stop();
   if (audioCapture?.recorder.state === 'recording') audioCapture.recorder.stop();
   panel = null;
 }
@@ -1646,52 +1646,64 @@ function fillVoice(text, target) {
   recordsArea.querySelector('[data-record="' + record.id + '"] .draft')?.focus();
 }
 
-function startVoice() {
-  if(window.WorkAndroid && panel?.mode==='voice'){
-    const target=panel;
-    window.wrVoiceReturn=text=>{if(panel===target && text)fillVoice(text,target);};
-    WorkAndroid.dictate(voiceModes[voiceMode].language);
+async function startVoice() {
+  if (voiceCapture) {
+    if (voiceCapture.recorder.state === 'recording') voiceCapture.recorder.stop();
     return;
   }
-  if (recognition) return recognition.stop();
-  const Voice = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
-  if (!Voice) {
-    panel.voiceStatus = 'Browser dictation is unavailable here. Try the sample or your keyboard’s microphone.';
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    panel.voiceStatus = 'Microphone recording is unavailable in this browser.';
     return refreshView(true);
   }
   const activePanel = panel;
-  recognition = new Voice();
-  recognition.lang = voiceModes[voiceMode].language;
-  recognition.maxAlternatives = 1;
-  recognition.interimResults = false;
-  recognition.onresult = event => {
-    let text = event.results[0][0].transcript;
-    if (voiceMode === 'mixed') {
-      text = text.replace(/सी\s*एन\s*सी\s*जाली/g, 'CNC Jali').replace(/एम\s*एस\s*पाइप/g, 'MS Pipe')
-        .replace(/एस्टीमेट|एस्टिमेट/g, 'estimate');
-    }
-    recognition = null;
-    if (panel === activePanel) fillVoice(text, activePanel);
-  };
-  recognition.onerror = () => {
-    recognition = null;
-    if (panel !== activePanel) return;
-    panel.voiceStatus = 'Dictation could not start. Try the sample or your keyboard’s microphone.';
-    refreshView(true);
-  };
-  recognition.onend = () => {
-    recognition = null;
-    if (panel === activePanel && panel.voiceStatus === 'Listening…') {
-      panel.voiceStatus = 'Dictation stopped.';
-      refreshView(true);
-    }
-  };
+  let stream;
   try {
-    recognition.start();
-    panel.voiceStatus = 'Listening…';
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    const recorder = new MediaRecorder(stream);
+    const chunks = [];
+    const timer = setTimeout(() => {
+      if (recorder.state === 'recording') recorder.stop();
+    }, 60000);
+    voiceCapture = {recorder, stream, timer};
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = async () => {
+      clearTimeout(timer);
+      stream.getTracks().forEach(track => track.stop());
+      voiceCapture = null;
+      if (panel !== activePanel) return;
+      if (!chunks.length) {
+        panel.voiceStatus = 'No audio was recorded. Please try again.';
+        return refreshView(true);
+      }
+      panel.voiceStatus = 'Transcribing…';
+      refreshView(true);
+      try {
+        const type = recorder.mimeType || 'audio/webm';
+        const extension = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+        const form = new FormData();
+        form.append('audio', new Blob(chunks, {type}), 'dictation.' + extension);
+        const response = await fetch('/api/transcription', {method: 'POST', body: form});
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw Error(result.error || 'Voice transcription failed.');
+        let text = typeof result.text === 'string' ? result.text.trim() : '';
+        if (!text) throw Error('No speech was detected. Please try again.');
+        if (voiceMode === 'mixed') {
+          text = text.replace(/सी\s*एन\s*सी\s*जाली/g, 'CNC Jali').replace(/एम\s*एस\s*पाइप/g, 'MS Pipe')
+            .replace(/एस्टीमेट|एस्टिमेट/g, 'estimate');
+        }
+        if (panel === activePanel) fillVoice(text, activePanel);
+      } catch (error) {
+        if (panel !== activePanel) return;
+        panel.voiceStatus = error?.message || 'Voice transcription failed. Please try again.';
+        refreshView(true);
+      }
+    };
+    recorder.start();
+    panel.voiceStatus = 'Listening… Tap Stop listening when finished.';
   } catch {
-    recognition = null;
-    panel.voiceStatus = 'Dictation is unavailable here. Try the sample or your keyboard’s microphone.';
+    stream?.getTracks().forEach(track => track.stop());
+    voiceCapture = null;
+    panel.voiceStatus = 'Microphone access is unavailable. Check the browser permission and try again.';
   }
   refreshView(true);
 }
