@@ -27,7 +27,9 @@ For each engineering task:
 ## Git and deployment policy
 
 - Direct edits and commits to `main` are authorized and may be used as the default workflow.
-- Vercel releases must target production directly. Do not create preview deployments for this project.
+- GitHub `main` is the only production release trigger. Commit and push the completed change to `main`, then let the connected Vercel Git integration deploy that commit automatically to production.
+- Do not create Vercel preview deployments, and do not deploy, promote, or redeploy this project directly through the Vercel API, CLI, or dashboard.
+- If Vercel's automatic GitHub production deployment is blocked, report the exact blocker and stop; do not bypass the Git workflow with a direct deployment.
 - Inspect the current `main` state before writing so unrelated work is not overwritten.
 - Use a separate branch or pull request only when it materially improves safety, reviewability, rollback, or parallel development.
 - Production deployment does not require a separate approval when it is a natural part of completing the requested task.
