@@ -986,8 +986,8 @@ async function restoreMedia(backup) {
 }
 
 const toolNames = embeddedRegister
-  ? {team: 'Workspace', sync: 'Sync', activity: 'Activity', files: 'Files', alerts: 'Notifications'}
-  : {team: 'Team', sync: 'Sync', activity: 'Activity', files: 'Files', alerts: 'Notifications'};
+  ? {team: 'Workspace', sync: 'Sync', activity: 'Activity', files: 'Files', alerts: 'Notifications', voice: 'Voice input settings'}
+  : {team: 'Team', sync: 'Sync', activity: 'Activity', files: 'Files', alerts: 'Notifications', voice: 'Voice input settings'};
 let currentTool = null;
 let myWork = false;
 let assignmentRecordId = null;
@@ -1113,7 +1113,14 @@ function alertsTools() {
       '</ul>' : '<p class="secondary">No due reminders or new assignments.</p>');
 }
 
-const toolViews = {team: teamTools, sync: syncTools, activity: activityTools, files: filesTools, alerts: alertsTools};
+function voiceTools() {
+  return '<h3>Voice input settings</h3><label>Dictation language<select class="voice-language">' +
+    Object.entries(voiceModes).map(([key, mode]) => '<option value="' + key + '"' + (key === voiceMode ? ' selected' : '') +
+      '>' + mode.label + '</option>').join('') + '</select></label>' +
+    '<p class="secondary">Tap the microphone beside any update to start recording immediately. Tap Stop listening when finished.</p>';
+}
+
+const toolViews = {team: teamTools, sync: syncTools, activity: activityTools, files: filesTools, alerts: alertsTools, voice: voiceTools};
 
 function renderTools() {
   menuButton.setAttribute('aria-expanded', String(Boolean(currentTool)));
@@ -1386,11 +1393,10 @@ let voiceCapture = null;
 
 function voicePanel() {
   return '<div class="panel-heading"><strong>Voice input</strong>' +
-    iconButton('close-panel', 'Close panel', 'x', '×') + '</div><label>Dictation language<select class="voice-language">' +
-    Object.entries(voiceModes).map(([key, mode]) => '<option value="' + key + '"' + (key === voiceMode ? ' selected' : '') +
-      '>' + mode.label + '</option>').join('') + '</select></label><div class="actions">' +
-    (chatPreview ? '' : toolButton('start-voice', voiceCapture ? 'Stop listening' : 'Start listening')) +
-    toolButton('demo-voice', 'Try sample dictation') + '</div><p class="secondary" role="status">' +
+    iconButton('close-panel', 'Close panel', 'x', '×') + '</div><p class="secondary">' +
+    escape(voiceModes[voiceMode].label) + ' dictation</p><div class="actions">' +
+    (chatPreview ? '' : toolButton('start-voice', voiceCapture ? 'Stop listening' : 'Try again')) +
+    '</div><p class="secondary" role="status">' +
     escape(panel.voiceStatus || (chatPreview
       ? 'Use your keyboard’s microphone or open the Chrome version for live dictation.'
       : 'Record up to 60 seconds. OpenAI will convert your speech into text.')) + '</p>';
@@ -1739,6 +1745,8 @@ async function startVoice() {
     return refreshView(true);
   }
   const activePanel = panel;
+  panel.voiceStatus = 'Starting microphone…';
+  refreshView(true);
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({audio: true});
@@ -1826,7 +1834,10 @@ async function clickAction(button) {
   if (action === 'edit') return openEditor(record, update);
   if (action === 'attachments') return openRecordPanel('media', record, update);
   if (action === 'reminder') return openRecordPanel('reminder', record, update);
-  if (action === 'voice') return openRecordPanel('voice', record, update);
+  if (action === 'voice') {
+    openRecordPanel('voice', record, update);
+    return startVoice();
+  }
   if (action === 'close-panel') {
     closeEdit();
     closeRecordPanel();
@@ -1852,7 +1863,6 @@ async function clickAction(button) {
   }
   if (['download-media', 'open-media', 'share-media'].includes(action)) return fileAction(action, update);
   if (action === 'start-voice') return startVoice();
-  if (action === 'demo-voice') return fillVoice(voiceModes[voiceMode].demo, panel);
   if (action && button.closest('.tools')) return runTool(action, id);
 }
 

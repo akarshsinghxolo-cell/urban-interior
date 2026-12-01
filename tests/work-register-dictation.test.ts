@@ -9,6 +9,11 @@ describe("Work Register voice dictation", () => {
     expect(client).toContain("new MediaRecorder(stream)");
     expect(client).toContain("fetch('/api/transcription'");
     expect(client).toContain("form.append('mode', voiceMode)");
+    expect(client).toContain("voice: 'Voice input settings'");
+    expect(client).toContain("Tap the microphone beside any update to start recording immediately");
+    expect(client).toContain("if (action === 'voice') {");
+    expect(client).toContain("return startVoice();");
+    expect(client).not.toContain("toolButton('demo-voice'");
     expect(client).not.toContain("SpeechRecognition");
     expect(route).toContain("requireSession(request)");
     expect(route).toContain('"openai/gpt-transcribe"');
