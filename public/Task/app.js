@@ -11,37 +11,2125 @@ JSZip uses the library pako released under the MIT license :
 https://github.com/nodeca/pako/blob/main/LICENSE
 */
 
-!function(e){if("object"==typeof exports&&"undefined"!=typeof module)module.exports=e();else if("function"==typeof define&&define.amd)define([],e);else{("undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof self?self:this).JSZip=e()}}(function(){return function s(a,o,h){function u(r,e){if(!o[r]){if(!a[r]){var t="function"==typeof require&&require;if(!e&&t)return t(r,!0);if(l)return l(r,!0);var n=new Error("Cannot find module '"+r+"'");throw n.code="MODULE_NOT_FOUND",n}var i=o[r]={exports:{}};a[r][0].call(i.exports,function(e){var t=a[r][1][e];return u(t||e)},i,i.exports,s,a,o,h)}return o[r].exports}for(var l="function"==typeof require&&require,e=0;e<h.length;e++)u(h[e]);return u}({1:[function(e,t,r){"use strict";var d=e("./utils"),c=e("./support"),p="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";r.encode=function(e){for(var t,r,n,i,s,a,o,h=[],u=0,l=e.length,f=l,c="string"!==d.getTypeOf(e);u<e.length;)f=l-u,n=c?(t=e[u++],r=u<l?e[u++]:0,u<l?e[u++]:0):(t=e.charCodeAt(u++),r=u<l?e.charCodeAt(u++):0,u<l?e.charCodeAt(u++):0),i=t>>2,s=(3&t)<<4|r>>4,a=1<f?(15&r)<<2|n>>6:64,o=2<f?63&n:64,h.push(p.charAt(i)+p.charAt(s)+p.charAt(a)+p.charAt(o));return h.join("")},r.decode=function(e){var t,r,n,i,s,a,o=0,h=0,u="data:";if(e.substr(0,u.length)===u)throw new Error("Invalid base64 input, it looks like a data url.");var l,f=3*(e=e.replace(/[^A-Za-z0-9+/=]/g,"")).length/4;if(e.charAt(e.length-1)===p.charAt(64)&&f--,e.charAt(e.length-2)===p.charAt(64)&&f--,f%1!=0)throw new Error("Invalid base64 input, bad content length.");for(l=c.uint8array?new Uint8Array(0|f):new Array(0|f);o<e.length;)t=p.indexOf(e.charAt(o++))<<2|(i=p.indexOf(e.charAt(o++)))>>4,r=(15&i)<<4|(s=p.indexOf(e.charAt(o++)))>>2,n=(3&s)<<6|(a=p.indexOf(e.charAt(o++))),l[h++]=t,64!==s&&(l[h++]=r),64!==a&&(l[h++]=n);return l}},{"./support":30,"./utils":32}],2:[function(e,t,r){"use strict";var n=e("./external"),i=e("./stream/DataWorker"),s=e("./stream/Crc32Probe"),a=e("./stream/DataLengthProbe");function o(e,t,r,n,i){this.compressedSize=e,this.uncompressedSize=t,this.crc32=r,this.compression=n,this.compressedContent=i}o.prototype={getContentWorker:function(){var e=new i(n.Promise.resolve(this.compressedContent)).pipe(this.compression.uncompressWorker()).pipe(new a("data_length")),t=this;return e.on("end",function(){if(this.streamInfo.data_length!==t.uncompressedSize)throw new Error("Bug : uncompressed data size mismatch")}),e},getCompressedWorker:function(){return new i(n.Promise.resolve(this.compressedContent)).withStreamInfo("compressedSize",this.compressedSize).withStreamInfo("uncompressedSize",this.uncompressedSize).withStreamInfo("crc32",this.crc32).withStreamInfo("compression",this.compression)}},o.createWorkerFrom=function(e,t,r){return e.pipe(new s).pipe(new a("uncompressedSize")).pipe(t.compressWorker(r)).pipe(new a("compressedSize")).withStreamInfo("compression",t)},t.exports=o},{"./external":6,"./stream/Crc32Probe":25,"./stream/DataLengthProbe":26,"./stream/DataWorker":27}],3:[function(e,t,r){"use strict";var n=e("./stream/GenericWorker");r.STORE={magic:"\0\0",compressWorker:function(){return new n("STORE compression")},uncompressWorker:function(){return new n("STORE decompression")}},r.DEFLATE=e("./flate")},{"./flate":7,"./stream/GenericWorker":28}],4:[function(e,t,r){"use strict";var n=e("./utils");var o=function(){for(var e,t=[],r=0;r<256;r++){e=r;for(var n=0;n<8;n++)e=1&e?3988292384^e>>>1:e>>>1;t[r]=e}return t}();t.exports=function(e,t){return void 0!==e&&e.length?"string"!==n.getTypeOf(e)?function(e,t,r,n){var i=o,s=n+r;e^=-1;for(var a=n;a<s;a++)e=e>>>8^i[255&(e^t[a])];return-1^e}(0|t,e,e.length,0):function(e,t,r,n){var i=o,s=n+r;e^=-1;for(var a=n;a<s;a++)e=e>>>8^i[255&(e^t.charCodeAt(a))];return-1^e}(0|t,e,e.length,0):0}},{"./utils":32}],5:[function(e,t,r){"use strict";r.base64=!1,r.binary=!1,r.dir=!1,r.createFolders=!0,r.date=null,r.compression=null,r.compressionOptions=null,r.comment=null,r.unixPermissions=null,r.dosPermissions=null},{}],6:[function(e,t,r){"use strict";var n=null;n="undefined"!=typeof Promise?Promise:e("lie"),t.exports={Promise:n}},{lie:37}],7:[function(e,t,r){"use strict";var n="undefined"!=typeof Uint8Array&&"undefined"!=typeof Uint16Array&&"undefined"!=typeof Uint32Array,i=e("pako"),s=e("./utils"),a=e("./stream/GenericWorker"),o=n?"uint8array":"array";function h(e,t){a.call(this,"FlateWorker/"+e),this._pako=null,this._pakoAction=e,this._pakoOptions=t,this.meta={}}r.magic="\b\0",s.inherits(h,a),h.prototype.processChunk=function(e){this.meta=e.meta,null===this._pako&&this._createPako(),this._pako.push(s.transformTo(o,e.data),!1)},h.prototype.flush=function(){a.prototype.flush.call(this),null===this._pako&&this._createPako(),this._pako.push([],!0)},h.prototype.cleanUp=function(){a.prototype.cleanUp.call(this),this._pako=null},h.prototype._createPako=function(){this._pako=new i[this._pakoAction]({raw:!0,level:this._pakoOptions.level||-1});var t=this;this._pako.onData=function(e){t.push({data:e,meta:t.meta})}},r.compressWorker=function(e){return new h("Deflate",e)},r.uncompressWorker=function(){return new h("Inflate",{})}},{"./stream/GenericWorker":28,"./utils":32,pako:38}],8:[function(e,t,r){"use strict";function A(e,t){var r,n="";for(r=0;r<t;r++)n+=String.fromCharCode(255&e),e>>>=8;return n}function n(e,t,r,n,i,s){var a,o,h=e.file,u=e.compression,l=s!==O.utf8encode,f=I.transformTo("string",s(h.name)),c=I.transformTo("string",O.utf8encode(h.name)),d=h.comment,p=I.transformTo("string",s(d)),m=I.transformTo("string",O.utf8encode(d)),_=c.length!==h.name.length,g=m.length!==d.length,b="",v="",y="",w=h.dir,k=h.date,x={crc32:0,compressedSize:0,uncompressedSize:0};t&&!r||(x.crc32=e.crc32,x.compressedSize=e.compressedSize,x.uncompressedSize=e.uncompressedSize);var S=0;t&&(S|=8),l||!_&&!g||(S|=2048);var z=0,C=0;w&&(z|=16),"UNIX"===i?(C=798,z|=function(e,t){var r=e;return e||(r=t?16893:33204),(65535&r)<<16}(h.unixPermissions,w)):(C=20,z|=function(e){return 63&(e||0)}(h.dosPermissions)),a=k.getUTCHours(),a<<=6,a|=k.getUTCMinutes(),a<<=5,a|=k.getUTCSeconds()/2,o=k.getUTCFullYear()-1980,o<<=4,o|=k.getUTCMonth()+1,o<<=5,o|=k.getUTCDate(),_&&(v=A(1,1)+A(B(f),4)+c,b+="up"+A(v.length,2)+v),g&&(y=A(1,1)+A(B(p),4)+m,b+="uc"+A(y.length,2)+y);var E="";return E+="\n\0",E+=A(S,2),E+=u.magic,E+=A(a,2),E+=A(o,2),E+=A(x.crc32,4),E+=A(x.compressedSize,4),E+=A(x.uncompressedSize,4),E+=A(f.length,2),E+=A(b.length,2),{fileRecord:R.LOCAL_FILE_HEADER+E+f+b,dirRecord:R.CENTRAL_FILE_HEADER+A(C,2)+E+A(p.length,2)+"\0\0\0\0"+A(z,4)+A(n,4)+f+b+p}}var I=e("../utils"),i=e("../stream/GenericWorker"),O=e("../utf8"),B=e("../crc32"),R=e("../signature");function s(e,t,r,n){i.call(this,"ZipFileWorker"),this.bytesWritten=0,this.zipComment=t,this.zipPlatform=r,this.encodeFileName=n,this.streamFiles=e,this.accumulate=!1,this.contentBuffer=[],this.dirRecords=[],this.currentSourceOffset=0,this.entriesCount=0,this.currentFile=null,this._sources=[]}I.inherits(s,i),s.prototype.push=function(e){var t=e.meta.percent||0,r=this.entriesCount,n=this._sources.length;this.accumulate?this.contentBuffer.push(e):(this.bytesWritten+=e.data.length,i.prototype.push.call(this,{data:e.data,meta:{currentFile:this.currentFile,percent:r?(t+100*(r-n-1))/r:100}}))},s.prototype.openedSource=function(e){this.currentSourceOffset=this.bytesWritten,this.currentFile=e.file.name;var t=this.streamFiles&&!e.file.dir;if(t){var r=n(e,t,!1,this.currentSourceOffset,this.zipPlatform,this.encodeFileName);this.push({data:r.fileRecord,meta:{percent:0}})}else this.accumulate=!0},s.prototype.closedSource=function(e){this.accumulate=!1;var t=this.streamFiles&&!e.file.dir,r=n(e,t,!0,this.currentSourceOffset,this.zipPlatform,this.encodeFileName);if(this.dirRecords.push(r.dirRecord),t)this.push({data:function(e){return R.DATA_DESCRIPTOR+A(e.crc32,4)+A(e.compressedSize,4)+A(e.uncompressedSize,4)}(e),meta:{percent:100}});else for(this.push({data:r.fileRecord,meta:{percent:0}});this.contentBuffer.length;)this.push(this.contentBuffer.shift());this.currentFile=null},s.prototype.flush=function(){for(var e=this.bytesWritten,t=0;t<this.dirRecords.length;t++)this.push({data:this.dirRecords[t],meta:{percent:100}});var r=this.bytesWritten-e,n=function(e,t,r,n,i){var s=I.transformTo("string",i(n));return R.CENTRAL_DIRECTORY_END+"\0\0\0\0"+A(e,2)+A(e,2)+A(t,4)+A(r,4)+A(s.length,2)+s}(this.dirRecords.length,r,e,this.zipComment,this.encodeFileName);this.push({data:n,meta:{percent:100}})},s.prototype.prepareNextSource=function(){this.previous=this._sources.shift(),this.openedSource(this.previous.streamInfo),this.isPaused?this.previous.pause():this.previous.resume()},s.prototype.registerPrevious=function(e){this._sources.push(e);var t=this;return e.on("data",function(e){t.processChunk(e)}),e.on("end",function(){t.closedSource(t.previous.streamInfo),t._sources.length?t.prepareNextSource():t.end()}),e.on("error",function(e){t.error(e)}),this},s.prototype.resume=function(){return!!i.prototype.resume.call(this)&&(!this.previous&&this._sources.length?(this.prepareNextSource(),!0):this.previous||this._sources.length||this.generatedError?void 0:(this.end(),!0))},s.prototype.error=function(e){var t=this._sources;if(!i.prototype.error.call(this,e))return!1;for(var r=0;r<t.length;r++)try{t[r].error(e)}catch(e){}return!0},s.prototype.lock=function(){i.prototype.lock.call(this);for(var e=this._sources,t=0;t<e.length;t++)e[t].lock()},t.exports=s},{"../crc32":4,"../signature":23,"../stream/GenericWorker":28,"../utf8":31,"../utils":32}],9:[function(e,t,r){"use strict";var u=e("../compressions"),n=e("./ZipFileWorker");r.generateWorker=function(e,a,t){var o=new n(a.streamFiles,t,a.platform,a.encodeFileName),h=0;try{e.forEach(function(e,t){h++;var r=function(e,t){var r=e||t,n=u[r];if(!n)throw new Error(r+" is not a valid compression method !");return n}(t.options.compression,a.compression),n=t.options.compressionOptions||a.compressionOptions||{},i=t.dir,s=t.date;t._compressWorker(r,n).withStreamInfo("file",{name:e,dir:i,date:s,comment:t.comment||"",unixPermissions:t.unixPermissions,dosPermissions:t.dosPermissions}).pipe(o)}),o.entriesCount=h}catch(e){o.error(e)}return o}},{"../compressions":3,"./ZipFileWorker":8}],10:[function(e,t,r){"use strict";function n(){if(!(this instanceof n))return new n;if(arguments.length)throw new Error("The constructor with parameters has been removed in JSZip 3.0, please check the upgrade guide.");this.files=Object.create(null),this.comment=null,this.root="",this.clone=function(){var e=new n;for(var t in this)"function"!=typeof this[t]&&(e[t]=this[t]);return e}}(n.prototype=e("./object")).loadAsync=e("./load"),n.support=e("./support"),n.defaults=e("./defaults"),n.version="3.10.1",n.loadAsync=function(e,t){return(new n).loadAsync(e,t)},n.external=e("./external"),t.exports=n},{"./defaults":5,"./external":6,"./load":11,"./object":15,"./support":30}],11:[function(e,t,r){"use strict";var u=e("./utils"),i=e("./external"),n=e("./utf8"),s=e("./zipEntries"),a=e("./stream/Crc32Probe"),l=e("./nodejsUtils");function f(n){return new i.Promise(function(e,t){var r=n.decompressed.getContentWorker().pipe(new a);r.on("error",function(e){t(e)}).on("end",function(){r.streamInfo.crc32!==n.decompressed.crc32?t(new Error("Corrupted zip : CRC32 mismatch")):e()}).resume()})}t.exports=function(e,o){var h=this;return o=u.extend(o||{},{base64:!1,checkCRC32:!1,optimizedBinaryString:!1,createFolders:!1,decodeFileName:n.utf8decode}),l.isNode&&l.isStream(e)?i.Promise.reject(new Error("JSZip can't accept a stream when loading a zip file.")):u.prepareContent("the loaded zip file",e,!0,o.optimizedBinaryString,o.base64).then(function(e){var t=new s(o);return t.load(e),t}).then(function(e){var t=[i.Promise.resolve(e)],r=e.files;if(o.checkCRC32)for(var n=0;n<r.length;n++)t.push(f(r[n]));return i.Promise.all(t)}).then(function(e){for(var t=e.shift(),r=t.files,n=0;n<r.length;n++){var i=r[n],s=i.fileNameStr,a=u.resolve(i.fileNameStr);h.file(a,i.decompressed,{binary:!0,optimizedBinaryString:!0,date:i.date,dir:i.dir,comment:i.fileCommentStr.length?i.fileCommentStr:null,unixPermissions:i.unixPermissions,dosPermissions:i.dosPermissions,createFolders:o.createFolders}),i.dir||(h.file(a).unsafeOriginalName=s)}return t.zipComment.length&&(h.comment=t.zipComment),h})}},{"./external":6,"./nodejsUtils":14,"./stream/Crc32Probe":25,"./utf8":31,"./utils":32,"./zipEntries":33}],12:[function(e,t,r){"use strict";var n=e("../utils"),i=e("../stream/GenericWorker");function s(e,t){i.call(this,"Nodejs stream input adapter for "+e),this._upstreamEnded=!1,this._bindStream(t)}n.inherits(s,i),s.prototype._bindStream=function(e){var t=this;(this._stream=e).pause(),e.on("data",function(e){t.push({data:e,meta:{percent:0}})}).on("error",function(e){t.isPaused?this.generatedError=e:t.error(e)}).on("end",function(){t.isPaused?t._upstreamEnded=!0:t.end()})},s.prototype.pause=function(){return!!i.prototype.pause.call(this)&&(this._stream.pause(),!0)},s.prototype.resume=function(){return!!i.prototype.resume.call(this)&&(this._upstreamEnded?this.end():this._stream.resume(),!0)},t.exports=s},{"../stream/GenericWorker":28,"../utils":32}],13:[function(e,t,r){"use strict";var i=e("readable-stream").Readable;function n(e,t,r){i.call(this,t),this._helper=e;var n=this;e.on("data",function(e,t){n.push(e)||n._helper.pause(),r&&r(t)}).on("error",function(e){n.emit("error",e)}).on("end",function(){n.push(null)})}e("../utils").inherits(n,i),n.prototype._read=function(){this._helper.resume()},t.exports=n},{"../utils":32,"readable-stream":16}],14:[function(e,t,r){"use strict";t.exports={isNode:"undefined"!=typeof Buffer,newBufferFrom:function(e,t){if(Buffer.from&&Buffer.from!==Uint8Array.from)return Buffer.from(e,t);if("number"==typeof e)throw new Error('The "data" argument must not be a number');return new Buffer(e,t)},allocBuffer:function(e){if(Buffer.alloc)return Buffer.alloc(e);var t=new Buffer(e);return t.fill(0),t},isBuffer:function(e){return Buffer.isBuffer(e)},isStream:function(e){return e&&"function"==typeof e.on&&"function"==typeof e.pause&&"function"==typeof e.resume}}},{}],15:[function(e,t,r){"use strict";function s(e,t,r){var n,i=u.getTypeOf(t),s=u.extend(r||{},f);s.date=s.date||new Date,null!==s.compression&&(s.compression=s.compression.toUpperCase()),"string"==typeof s.unixPermissions&&(s.unixPermissions=parseInt(s.unixPermissions,8)),s.unixPermissions&&16384&s.unixPermissions&&(s.dir=!0),s.dosPermissions&&16&s.dosPermissions&&(s.dir=!0),s.dir&&(e=g(e)),s.createFolders&&(n=_(e))&&b.call(this,n,!0);var a="string"===i&&!1===s.binary&&!1===s.base64;r&&void 0!==r.binary||(s.binary=!a),(t instanceof c&&0===t.uncompressedSize||s.dir||!t||0===t.length)&&(s.base64=!1,s.binary=!0,t="",s.compression="STORE",i="string");var o=null;o=t instanceof c||t instanceof l?t:p.isNode&&p.isStream(t)?new m(e,t):u.prepareContent(e,t,s.binary,s.optimizedBinaryString,s.base64);var h=new d(e,o,s);this.files[e]=h}var i=e("./utf8"),u=e("./utils"),l=e("./stream/GenericWorker"),a=e("./stream/StreamHelper"),f=e("./defaults"),c=e("./compressedObject"),d=e("./zipObject"),o=e("./generate"),p=e("./nodejsUtils"),m=e("./nodejs/NodejsStreamInputAdapter"),_=function(e){"/"===e.slice(-1)&&(e=e.substring(0,e.length-1));var t=e.lastIndexOf("/");return 0<t?e.substring(0,t):""},g=function(e){return"/"!==e.slice(-1)&&(e+="/"),e},b=function(e,t){return t=void 0!==t?t:f.createFolders,e=g(e),this.files[e]||s.call(this,e,null,{dir:!0,createFolders:t}),this.files[e]};function h(e){return"[object RegExp]"===Object.prototype.toString.call(e)}var n={load:function(){throw new Error("This method has been removed in JSZip 3.0, please check the upgrade guide.")},forEach:function(e){var t,r,n;for(t in this.files)n=this.files[t],(r=t.slice(this.root.length,t.length))&&t.slice(0,this.root.length)===this.root&&e(r,n)},filter:function(r){var n=[];return this.forEach(function(e,t){r(e,t)&&n.push(t)}),n},file:function(e,t,r){if(1!==arguments.length)return e=this.root+e,s.call(this,e,t,r),this;if(h(e)){var n=e;return this.filter(function(e,t){return!t.dir&&n.test(e)})}var i=this.files[this.root+e];return i&&!i.dir?i:null},folder:function(r){if(!r)return this;if(h(r))return this.filter(function(e,t){return t.dir&&r.test(e)});var e=this.root+r,t=b.call(this,e),n=this.clone();return n.root=t.name,n},remove:function(r){r=this.root+r;var e=this.files[r];if(e||("/"!==r.slice(-1)&&(r+="/"),e=this.files[r]),e&&!e.dir)delete this.files[r];else for(var t=this.filter(function(e,t){return t.name.slice(0,r.length)===r}),n=0;n<t.length;n++)delete this.files[t[n].name];return this},generate:function(){throw new Error("This method has been removed in JSZip 3.0, please check the upgrade guide.")},generateInternalStream:function(e){var t,r={};try{if((r=u.extend(e||{},{streamFiles:!1,compression:"STORE",compressionOptions:null,type:"",platform:"DOS",comment:null,mimeType:"application/zip",encodeFileName:i.utf8encode})).type=r.type.toLowerCase(),r.compression=r.compression.toUpperCase(),"binarystring"===r.type&&(r.type="string"),!r.type)throw new Error("No output type specified.");u.checkSupport(r.type),"darwin"!==r.platform&&"freebsd"!==r.platform&&"linux"!==r.platform&&"sunos"!==r.platform||(r.platform="UNIX"),"win32"===r.platform&&(r.platform="DOS");var n=r.comment||this.comment||"";t=o.generateWorker(this,r,n)}catch(e){(t=new l("error")).error(e)}return new a(t,r.type||"string",r.mimeType)},generateAsync:function(e,t){return this.generateInternalStream(e).accumulate(t)},generateNodeStream:function(e,t){return(e=e||{}).type||(e.type="nodebuffer"),this.generateInternalStream(e).toNodejsStream(t)}};t.exports=n},{"./compressedObject":2,"./defaults":5,"./generate":9,"./nodejs/NodejsStreamInputAdapter":12,"./nodejsUtils":14,"./stream/GenericWorker":28,"./stream/StreamHelper":29,"./utf8":31,"./utils":32,"./zipObject":35}],16:[function(e,t,r){"use strict";t.exports=e("stream")},{stream:void 0}],17:[function(e,t,r){"use strict";var n=e("./DataReader");function i(e){n.call(this,e);for(var t=0;t<this.data.length;t++)e[t]=255&e[t]}e("../utils").inherits(i,n),i.prototype.byteAt=function(e){return this.data[this.zero+e]},i.prototype.lastIndexOfSignature=function(e){for(var t=e.charCodeAt(0),r=e.charCodeAt(1),n=e.charCodeAt(2),i=e.charCodeAt(3),s=this.length-4;0<=s;--s)if(this.data[s]===t&&this.data[s+1]===r&&this.data[s+2]===n&&this.data[s+3]===i)return s-this.zero;return-1},i.prototype.readAndCheckSignature=function(e){var t=e.charCodeAt(0),r=e.charCodeAt(1),n=e.charCodeAt(2),i=e.charCodeAt(3),s=this.readData(4);return t===s[0]&&r===s[1]&&n===s[2]&&i===s[3]},i.prototype.readData=function(e){if(this.checkOffset(e),0===e)return[];var t=this.data.slice(this.zero+this.index,this.zero+this.index+e);return this.index+=e,t},t.exports=i},{"../utils":32,"./DataReader":18}],18:[function(e,t,r){"use strict";var n=e("../utils");function i(e){this.data=e,this.length=e.length,this.index=0,this.zero=0}i.prototype={checkOffset:function(e){this.checkIndex(this.index+e)},checkIndex:function(e){if(this.length<this.zero+e||e<0)throw new Error("End of data reached (data length = "+this.length+", asked index = "+e+"). Corrupted zip ?")},setIndex:function(e){this.checkIndex(e),this.index=e},skip:function(e){this.setIndex(this.index+e)},byteAt:function(){},readInt:function(e){var t,r=0;for(this.checkOffset(e),t=this.index+e-1;t>=this.index;t--)r=(r<<8)+this.byteAt(t);return this.index+=e,r},readString:function(e){return n.transformTo("string",this.readData(e))},readData:function(){},lastIndexOfSignature:function(){},readAndCheckSignature:function(){},readDate:function(){var e=this.readInt(4);return new Date(Date.UTC(1980+(e>>25&127),(e>>21&15)-1,e>>16&31,e>>11&31,e>>5&63,(31&e)<<1))}},t.exports=i},{"../utils":32}],19:[function(e,t,r){"use strict";var n=e("./Uint8ArrayReader");function i(e){n.call(this,e)}e("../utils").inherits(i,n),i.prototype.readData=function(e){this.checkOffset(e);var t=this.data.slice(this.zero+this.index,this.zero+this.index+e);return this.index+=e,t},t.exports=i},{"../utils":32,"./Uint8ArrayReader":21}],20:[function(e,t,r){"use strict";var n=e("./DataReader");function i(e){n.call(this,e)}e("../utils").inherits(i,n),i.prototype.byteAt=function(e){return this.data.charCodeAt(this.zero+e)},i.prototype.lastIndexOfSignature=function(e){return this.data.lastIndexOf(e)-this.zero},i.prototype.readAndCheckSignature=function(e){return e===this.readData(4)},i.prototype.readData=function(e){this.checkOffset(e);var t=this.data.slice(this.zero+this.index,this.zero+this.index+e);return this.index+=e,t},t.exports=i},{"../utils":32,"./DataReader":18}],21:[function(e,t,r){"use strict";var n=e("./ArrayReader");function i(e){n.call(this,e)}e("../utils").inherits(i,n),i.prototype.readData=function(e){if(this.checkOffset(e),0===e)return new Uint8Array(0);var t=this.data.subarray(this.zero+this.index,this.zero+this.index+e);return this.index+=e,t},t.exports=i},{"../utils":32,"./ArrayReader":17}],22:[function(e,t,r){"use strict";var n=e("../utils"),i=e("../support"),s=e("./ArrayReader"),a=e("./StringReader"),o=e("./NodeBufferReader"),h=e("./Uint8ArrayReader");t.exports=function(e){var t=n.getTypeOf(e);return n.checkSupport(t),"string"!==t||i.uint8array?"nodebuffer"===t?new o(e):i.uint8array?new h(n.transformTo("uint8array",e)):new s(n.transformTo("array",e)):new a(e)}},{"../support":30,"../utils":32,"./ArrayReader":17,"./NodeBufferReader":19,"./StringReader":20,"./Uint8ArrayReader":21}],23:[function(e,t,r){"use strict";r.LOCAL_FILE_HEADER="PK",r.CENTRAL_FILE_HEADER="PK",r.CENTRAL_DIRECTORY_END="PK",r.ZIP64_CENTRAL_DIRECTORY_LOCATOR="PK",r.ZIP64_CENTRAL_DIRECTORY_END="PK",r.DATA_DESCRIPTOR="PK\b"},{}],24:[function(e,t,r){"use strict";var n=e("./GenericWorker"),i=e("../utils");function s(e){n.call(this,"ConvertWorker to "+e),this.destType=e}i.inherits(s,n),s.prototype.processChunk=function(e){this.push({data:i.transformTo(this.destType,e.data),meta:e.meta})},t.exports=s},{"../utils":32,"./GenericWorker":28}],25:[function(e,t,r){"use strict";var n=e("./GenericWorker"),i=e("../crc32");function s(){n.call(this,"Crc32Probe"),this.withStreamInfo("crc32",0)}e("../utils").inherits(s,n),s.prototype.processChunk=function(e){this.streamInfo.crc32=i(e.data,this.streamInfo.crc32||0),this.push(e)},t.exports=s},{"../crc32":4,"../utils":32,"./GenericWorker":28}],26:[function(e,t,r){"use strict";var n=e("../utils"),i=e("./GenericWorker");function s(e){i.call(this,"DataLengthProbe for "+e),this.propName=e,this.withStreamInfo(e,0)}n.inherits(s,i),s.prototype.processChunk=function(e){if(e){var t=this.streamInfo[this.propName]||0;this.streamInfo[this.propName]=t+e.data.length}i.prototype.processChunk.call(this,e)},t.exports=s},{"../utils":32,"./GenericWorker":28}],27:[function(e,t,r){"use strict";var n=e("../utils"),i=e("./GenericWorker");function s(e){i.call(this,"DataWorker");var t=this;this.dataIsReady=!1,this.index=0,this.max=0,this.data=null,this.type="",this._tickScheduled=!1,e.then(function(e){t.dataIsReady=!0,t.data=e,t.max=e&&e.length||0,t.type=n.getTypeOf(e),t.isPaused||t._tickAndRepeat()},function(e){t.error(e)})}n.inherits(s,i),s.prototype.cleanUp=function(){i.prototype.cleanUp.call(this),this.data=null},s.prototype.resume=function(){return!!i.prototype.resume.call(this)&&(!this._tickScheduled&&this.dataIsReady&&(this._tickScheduled=!0,n.delay(this._tickAndRepeat,[],this)),!0)},s.prototype._tickAndRepeat=function(){this._tickScheduled=!1,this.isPaused||this.isFinished||(this._tick(),this.isFinished||(n.delay(this._tickAndRepeat,[],this),this._tickScheduled=!0))},s.prototype._tick=function(){if(this.isPaused||this.isFinished)return!1;var e=null,t=Math.min(this.max,this.index+16384);if(this.index>=this.max)return this.end();switch(this.type){case"string":e=this.data.substring(this.index,t);break;case"uint8array":e=this.data.subarray(this.index,t);break;case"array":case"nodebuffer":e=this.data.slice(this.index,t)}return this.index=t,this.push({data:e,meta:{percent:this.max?this.index/this.max*100:0}})},t.exports=s},{"../utils":32,"./GenericWorker":28}],28:[function(e,t,r){"use strict";function n(e){this.name=e||"default",this.streamInfo={},this.generatedError=null,this.extraStreamInfo={},this.isPaused=!0,this.isFinished=!1,this.isLocked=!1,this._listeners={data:[],end:[],error:[]},this.previous=null}n.prototype={push:function(e){this.emit("data",e)},end:function(){if(this.isFinished)return!1;this.flush();try{this.emit("end"),this.cleanUp(),this.isFinished=!0}catch(e){this.emit("error",e)}return!0},error:function(e){return!this.isFinished&&(this.isPaused?this.generatedError=e:(this.isFinished=!0,this.emit("error",e),this.previous&&this.previous.error(e),this.cleanUp()),!0)},on:function(e,t){return this._listeners[e].push(t),this},cleanUp:function(){this.streamInfo=this.generatedError=this.extraStreamInfo=null,this._listeners=[]},emit:function(e,t){if(this._listeners[e])for(var r=0;r<this._listeners[e].length;r++)this._listeners[e][r].call(this,t)},pipe:function(e){return e.registerPrevious(this)},registerPrevious:function(e){if(this.isLocked)throw new Error("The stream '"+this+"' has already been used.");this.streamInfo=e.streamInfo,this.mergeStreamInfo(),this.previous=e;var t=this;return e.on("data",function(e){t.processChunk(e)}),e.on("end",function(){t.end()}),e.on("error",function(e){t.error(e)}),this},pause:function(){return!this.isPaused&&!this.isFinished&&(this.isPaused=!0,this.previous&&this.previous.pause(),!0)},resume:function(){if(!this.isPaused||this.isFinished)return!1;var e=this.isPaused=!1;return this.generatedError&&(this.error(this.generatedError),e=!0),this.previous&&this.previous.resume(),!e},flush:function(){},processChunk:function(e){this.push(e)},withStreamInfo:function(e,t){return this.extraStreamInfo[e]=t,this.mergeStreamInfo(),this},mergeStreamInfo:function(){for(var e in this.extraStreamInfo)Object.prototype.hasOwnProperty.call(this.extraStreamInfo,e)&&(this.streamInfo[e]=this.extraStreamInfo[e])},lock:function(){if(this.isLocked)throw new Error("The stream '"+this+"' has already been used.");this.isLocked=!0,this.previous&&this.previous.lock()},toString:function(){var e="Worker "+this.name;return this.previous?this.previous+" -> "+e:e}},t.exports=n},{}],29:[function(e,t,r){"use strict";var h=e("../utils"),i=e("./ConvertWorker"),s=e("./GenericWorker"),u=e("../base64"),n=e("../support"),a=e("../external"),o=null;if(n.nodestream)try{o=e("../nodejs/NodejsStreamOutputAdapter")}catch(e){}function l(e,o){return new a.Promise(function(t,r){var n=[],i=e._internalType,s=e._outputType,a=e._mimeType;e.on("data",function(e,t){n.push(e),o&&o(t)}).on("error",function(e){n=[],r(e)}).on("end",function(){try{var e=function(e,t,r){switch(e){case"blob":return h.newBlob(h.transformTo("arraybuffer",t),r);case"base64":return u.encode(t);default:return h.transformTo(e,t)}}(s,function(e,t){var r,n=0,i=null,s=0;for(r=0;r<t.length;r++)s+=t[r].length;switch(e){case"string":return t.join("");case"array":return Array.prototype.concat.apply([],t);case"uint8array":for(i=new Uint8Array(s),r=0;r<t.length;r++)i.set(t[r],n),n+=t[r].length;return i;case"nodebuffer":return Buffer.concat(t);default:throw new Error("concat : unsupported type '"+e+"'")}}(i,n),a);t(e)}catch(e){r(e)}n=[]}).resume()})}function f(e,t,r){var n=t;switch(t){case"blob":case"arraybuffer":n="uint8array";break;case"base64":n="string"}try{this._internalType=n,this._outputType=t,this._mimeType=r,h.checkSupport(n),this._worker=e.pipe(new i(n)),e.lock()}catch(e){this._worker=new s("error"),this._worker.error(e)}}f.prototype={accumulate:function(e){return l(this,e)},on:function(e,t){var r=this;return"data"===e?this._worker.on(e,function(e){t.call(r,e.data,e.meta)}):this._worker.on(e,function(){h.delay(t,arguments,r)}),this},resume:function(){return h.delay(this._worker.resume,[],this._worker),this},pause:function(){return this._worker.pause(),this},toNodejsStream:function(e){if(h.checkSupport("nodestream"),"nodebuffer"!==this._outputType)throw new Error(this._outputType+" is not supported by this method");return new o(this,{objectMode:"nodebuffer"!==this._outputType},e)}},t.exports=f},{"../base64":1,"../external":6,"../nodejs/NodejsStreamOutputAdapter":13,"../support":30,"../utils":32,"./ConvertWorker":24,"./GenericWorker":28}],30:[function(e,t,r){"use strict";if(r.base64=!0,r.array=!0,r.string=!0,r.arraybuffer="undefined"!=typeof ArrayBuffer&&"undefined"!=typeof Uint8Array,r.nodebuffer="undefined"!=typeof Buffer,r.uint8array="undefined"!=typeof Uint8Array,"undefined"==typeof ArrayBuffer)r.blob=!1;else{var n=new ArrayBuffer(0);try{r.blob=0===new Blob([n],{type:"application/zip"}).size}catch(e){try{var i=new(self.BlobBuilder||self.WebKitBlobBuilder||self.MozBlobBuilder||self.MSBlobBuilder);i.append(n),r.blob=0===i.getBlob("application/zip").size}catch(e){r.blob=!1}}}try{r.nodestream=!!e("readable-stream").Readable}catch(e){r.nodestream=!1}},{"readable-stream":16}],31:[function(e,t,s){"use strict";for(var o=e("./utils"),h=e("./support"),r=e("./nodejsUtils"),n=e("./stream/GenericWorker"),u=new Array(256),i=0;i<256;i++)u[i]=252<=i?6:248<=i?5:240<=i?4:224<=i?3:192<=i?2:1;u[254]=u[254]=1;function a(){n.call(this,"utf-8 decode"),this.leftOver=null}function l(){n.call(this,"utf-8 encode")}s.utf8encode=function(e){return h.nodebuffer?r.newBufferFrom(e,"utf-8"):function(e){var t,r,n,i,s,a=e.length,o=0;for(i=0;i<a;i++)55296==(64512&(r=e.charCodeAt(i)))&&i+1<a&&56320==(64512&(n=e.charCodeAt(i+1)))&&(r=65536+(r-55296<<10)+(n-56320),i++),o+=r<128?1:r<2048?2:r<65536?3:4;for(t=h.uint8array?new Uint8Array(o):new Array(o),i=s=0;s<o;i++)55296==(64512&(r=e.charCodeAt(i)))&&i+1<a&&56320==(64512&(n=e.charCodeAt(i+1)))&&(r=65536+(r-55296<<10)+(n-56320),i++),r<128?t[s++]=r:(r<2048?t[s++]=192|r>>>6:(r<65536?t[s++]=224|r>>>12:(t[s++]=240|r>>>18,t[s++]=128|r>>>12&63),t[s++]=128|r>>>6&63),t[s++]=128|63&r);return t}(e)},s.utf8decode=function(e){return h.nodebuffer?o.transformTo("nodebuffer",e).toString("utf-8"):function(e){var t,r,n,i,s=e.length,a=new Array(2*s);for(t=r=0;t<s;)if((n=e[t++])<128)a[r++]=n;else if(4<(i=u[n]))a[r++]=65533,t+=i-1;else{for(n&=2===i?31:3===i?15:7;1<i&&t<s;)n=n<<6|63&e[t++],i--;1<i?a[r++]=65533:n<65536?a[r++]=n:(n-=65536,a[r++]=55296|n>>10&1023,a[r++]=56320|1023&n)}return a.length!==r&&(a.subarray?a=a.subarray(0,r):a.length=r),o.applyFromCharCode(a)}(e=o.transformTo(h.uint8array?"uint8array":"array",e))},o.inherits(a,n),a.prototype.processChunk=function(e){var t=o.transformTo(h.uint8array?"uint8array":"array",e.data);if(this.leftOver&&this.leftOver.length){if(h.uint8array){var r=t;(t=new Uint8Array(r.length+this.leftOver.length)).set(this.leftOver,0),t.set(r,this.leftOver.length)}else t=this.leftOver.concat(t);this.leftOver=null}var n=function(e,t){var r;for((t=t||e.length)>e.length&&(t=e.length),r=t-1;0<=r&&128==(192&e[r]);)r--;return r<0?t:0===r?t:r+u[e[r]]>t?r:t}(t),i=t;n!==t.length&&(h.uint8array?(i=t.subarray(0,n),this.leftOver=t.subarray(n,t.length)):(i=t.slice(0,n),this.leftOver=t.slice(n,t.length))),this.push({data:s.utf8decode(i),meta:e.meta})},a.prototype.flush=function(){this.leftOver&&this.leftOver.length&&(this.push({data:s.utf8decode(this.leftOver),meta:{}}),this.leftOver=null)},s.Utf8DecodeWorker=a,o.inherits(l,n),l.prototype.processChunk=function(e){this.push({data:s.utf8encode(e.data),meta:e.meta})},s.Utf8EncodeWorker=l},{"./nodejsUtils":14,"./stream/GenericWorker":28,"./support":30,"./utils":32}],32:[function(e,t,a){"use strict";var o=e("./support"),h=e("./base64"),r=e("./nodejsUtils"),u=e("./external");function n(e){return e}function l(e,t){for(var r=0;r<e.length;++r)t[r]=255&e.charCodeAt(r);return t}e("setimmediate"),a.newBlob=function(t,r){a.checkSupport("blob");try{return new Blob([t],{type:r})}catch(e){try{var n=new(self.BlobBuilder||self.WebKitBlobBuilder||self.MozBlobBuilder||self.MSBlobBuilder);return n.append(t),n.getBlob(r)}catch(e){throw new Error("Bug : can't construct the Blob.")}}};var i={stringifyByChunk:function(e,t,r){var n=[],i=0,s=e.length;if(s<=r)return String.fromCharCode.apply(null,e);for(;i<s;)"array"===t||"nodebuffer"===t?n.push(String.fromCharCode.apply(null,e.slice(i,Math.min(i+r,s)))):n.push(String.fromCharCode.apply(null,e.subarray(i,Math.min(i+r,s)))),i+=r;return n.join("")},stringifyByChar:function(e){for(var t="",r=0;r<e.length;r++)t+=String.fromCharCode(e[r]);return t},applyCanBeUsed:{uint8array:function(){try{return o.uint8array&&1===String.fromCharCode.apply(null,new Uint8Array(1)).length}catch(e){return!1}}(),nodebuffer:function(){try{return o.nodebuffer&&1===String.fromCharCode.apply(null,r.allocBuffer(1)).length}catch(e){return!1}}()}};function s(e){var t=65536,r=a.getTypeOf(e),n=!0;if("uint8array"===r?n=i.applyCanBeUsed.uint8array:"nodebuffer"===r&&(n=i.applyCanBeUsed.nodebuffer),n)for(;1<t;)try{return i.stringifyByChunk(e,r,t)}catch(e){t=Math.floor(t/2)}return i.stringifyByChar(e)}function f(e,t){for(var r=0;r<e.length;r++)t[r]=e[r];return t}a.applyFromCharCode=s;var c={};c.string={string:n,array:function(e){return l(e,new Array(e.length))},arraybuffer:function(e){return c.string.uint8array(e).buffer},uint8array:function(e){return l(e,new Uint8Array(e.length))},nodebuffer:function(e){return l(e,r.allocBuffer(e.length))}},c.array={string:s,array:n,arraybuffer:function(e){return new Uint8Array(e).buffer},uint8array:function(e){return new Uint8Array(e)},nodebuffer:function(e){return r.newBufferFrom(e)}},c.arraybuffer={string:function(e){return s(new Uint8Array(e))},array:function(e){return f(new Uint8Array(e),new Array(e.byteLength))},arraybuffer:n,uint8array:function(e){return new Uint8Array(e)},nodebuffer:function(e){return r.newBufferFrom(new Uint8Array(e))}},c.uint8array={string:s,array:function(e){return f(e,new Array(e.length))},arraybuffer:function(e){return e.buffer},uint8array:n,nodebuffer:function(e){return r.newBufferFrom(e)}},c.nodebuffer={string:s,array:function(e){return f(e,new Array(e.length))},arraybuffer:function(e){return c.nodebuffer.uint8array(e).buffer},uint8array:function(e){return f(e,new Uint8Array(e.length))},nodebuffer:n},a.transformTo=function(e,t){if(t=t||"",!e)return t;a.checkSupport(e);var r=a.getTypeOf(t);return c[r][e](t)},a.resolve=function(e){for(var t=e.split("/"),r=[],n=0;n<t.length;n++){var i=t[n];"."===i||""===i&&0!==n&&n!==t.length-1||(".."===i?r.pop():r.push(i))}return r.join("/")},a.getTypeOf=function(e){return"string"==typeof e?"string":"[object Array]"===Object.prototype.toString.call(e)?"array":o.nodebuffer&&r.isBuffer(e)?"nodebuffer":o.uint8array&&e instanceof Uint8Array?"uint8array":o.arraybuffer&&e instanceof ArrayBuffer?"arraybuffer":void 0},a.checkSupport=function(e){if(!o[e.toLowerCase()])throw new Error(e+" is not supported by this platform")},a.MAX_VALUE_16BITS=65535,a.MAX_VALUE_32BITS=-1,a.pretty=function(e){var t,r,n="";for(r=0;r<(e||"").length;r++)n+="\\x"+((t=e.charCodeAt(r))<16?"0":"")+t.toString(16).toUpperCase();return n},a.delay=function(e,t,r){setImmediate(function(){e.apply(r||null,t||[])})},a.inherits=function(e,t){function r(){}r.prototype=t.prototype,e.prototype=new r},a.extend=function(){var e,t,r={};for(e=0;e<arguments.length;e++)for(t in arguments[e])Object.prototype.hasOwnProperty.call(arguments[e],t)&&void 0===r[t]&&(r[t]=arguments[e][t]);return r},a.prepareContent=function(r,e,n,i,s){return u.Promise.resolve(e).then(function(n){return o.blob&&(n instanceof Blob||-1!==["[object File]","[object Blob]"].indexOf(Object.prototype.toString.call(n)))&&"undefined"!=typeof FileReader?new u.Promise(function(t,r){var e=new FileReader;e.onload=function(e){t(e.target.result)},e.onerror=function(e){r(e.target.error)},e.readAsArrayBuffer(n)}):n}).then(function(e){var t=a.getTypeOf(e);return t?("arraybuffer"===t?e=a.transformTo("uint8array",e):"string"===t&&(s?e=h.decode(e):n&&!0!==i&&(e=function(e){return l(e,o.uint8array?new Uint8Array(e.length):new Array(e.length))}(e))),e):u.Promise.reject(new Error("Can't read the data of '"+r+"'. Is it in a supported JavaScript type (String, Blob, ArrayBuffer, etc) ?"))})}},{"./base64":1,"./external":6,"./nodejsUtils":14,"./support":30,setimmediate:54}],33:[function(e,t,r){"use strict";var n=e("./reader/readerFor"),i=e("./utils"),s=e("./signature"),a=e("./zipEntry"),o=e("./support");function h(e){this.files=[],this.loadOptions=e}h.prototype={checkSignature:function(e){if(!this.reader.readAndCheckSignature(e)){this.reader.index-=4;var t=this.reader.readString(4);throw new Error("Corrupted zip or bug: unexpected signature ("+i.pretty(t)+", expected "+i.pretty(e)+")")}},isSignature:function(e,t){var r=this.reader.index;this.reader.setIndex(e);var n=this.reader.readString(4)===t;return this.reader.setIndex(r),n},readBlockEndOfCentral:function(){this.diskNumber=this.reader.readInt(2),this.diskWithCentralDirStart=this.reader.readInt(2),this.centralDirRecordsOnThisDisk=this.reader.readInt(2),this.centralDirRecords=this.reader.readInt(2),this.centralDirSize=this.reader.readInt(4),this.centralDirOffset=this.reader.readInt(4),this.zipCommentLength=this.reader.readInt(2);var e=this.reader.readData(this.zipCommentLength),t=o.uint8array?"uint8array":"array",r=i.transformTo(t,e);this.zipComment=this.loadOptions.decodeFileName(r)},readBlockZip64EndOfCentral:function(){this.zip64EndOfCentralSize=this.reader.readInt(8),this.reader.skip(4),this.diskNumber=this.reader.readInt(4),this.diskWithCentralDirStart=this.reader.readInt(4),this.centralDirRecordsOnThisDisk=this.reader.readInt(8),this.centralDirRecords=this.reader.readInt(8),this.centralDirSize=this.reader.readInt(8),this.centralDirOffset=this.reader.readInt(8),this.zip64ExtensibleData={};for(var e,t,r,n=this.zip64EndOfCentralSize-44;0<n;)e=this.reader.readInt(2),t=this.reader.readInt(4),r=this.reader.readData(t),this.zip64ExtensibleData[e]={id:e,length:t,value:r}},readBlockZip64EndOfCentralLocator:function(){if(this.diskWithZip64CentralDirStart=this.reader.readInt(4),this.relativeOffsetEndOfZip64CentralDir=this.reader.readInt(8),this.disksCount=this.reader.readInt(4),1<this.disksCount)throw new Error("Multi-volumes zip are not supported")},readLocalFiles:function(){var e,t;for(e=0;e<this.files.length;e++)t=this.files[e],this.reader.setIndex(t.localHeaderOffset),this.checkSignature(s.LOCAL_FILE_HEADER),t.readLocalPart(this.reader),t.handleUTF8(),t.processAttributes()},readCentralDir:function(){var e;for(this.reader.setIndex(this.centralDirOffset);this.reader.readAndCheckSignature(s.CENTRAL_FILE_HEADER);)(e=new a({zip64:this.zip64},this.loadOptions)).readCentralPart(this.reader),this.files.push(e);if(this.centralDirRecords!==this.files.length&&0!==this.centralDirRecords&&0===this.files.length)throw new Error("Corrupted zip or bug: expected "+this.centralDirRecords+" records in central dir, got "+this.files.length)},readEndOfCentral:function(){var e=this.reader.lastIndexOfSignature(s.CENTRAL_DIRECTORY_END);if(e<0)throw!this.isSignature(0,s.LOCAL_FILE_HEADER)?new Error("Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html"):new Error("Corrupted zip: can't find end of central directory");this.reader.setIndex(e);var t=e;if(this.checkSignature(s.CENTRAL_DIRECTORY_END),this.readBlockEndOfCentral(),this.diskNumber===i.MAX_VALUE_16BITS||this.diskWithCentralDirStart===i.MAX_VALUE_16BITS||this.centralDirRecordsOnThisDisk===i.MAX_VALUE_16BITS||this.centralDirRecords===i.MAX_VALUE_16BITS||this.centralDirSize===i.MAX_VALUE_32BITS||this.centralDirOffset===i.MAX_VALUE_32BITS){if(this.zip64=!0,(e=this.reader.lastIndexOfSignature(s.ZIP64_CENTRAL_DIRECTORY_LOCATOR))<0)throw new Error("Corrupted zip: can't find the ZIP64 end of central directory locator");if(this.reader.setIndex(e),this.checkSignature(s.ZIP64_CENTRAL_DIRECTORY_LOCATOR),this.readBlockZip64EndOfCentralLocator(),!this.isSignature(this.relativeOffsetEndOfZip64CentralDir,s.ZIP64_CENTRAL_DIRECTORY_END)&&(this.relativeOffsetEndOfZip64CentralDir=this.reader.lastIndexOfSignature(s.ZIP64_CENTRAL_DIRECTORY_END),this.relativeOffsetEndOfZip64CentralDir<0))throw new Error("Corrupted zip: can't find the ZIP64 end of central directory");this.reader.setIndex(this.relativeOffsetEndOfZip64CentralDir),this.checkSignature(s.ZIP64_CENTRAL_DIRECTORY_END),this.readBlockZip64EndOfCentral()}var r=this.centralDirOffset+this.centralDirSize;this.zip64&&(r+=20,r+=12+this.zip64EndOfCentralSize);var n=t-r;if(0<n)this.isSignature(t,s.CENTRAL_FILE_HEADER)||(this.reader.zero=n);else if(n<0)throw new Error("Corrupted zip: missing "+Math.abs(n)+" bytes.")},prepareReader:function(e){this.reader=n(e)},load:function(e){this.prepareReader(e),this.readEndOfCentral(),this.readCentralDir(),this.readLocalFiles()}},t.exports=h},{"./reader/readerFor":22,"./signature":23,"./support":30,"./utils":32,"./zipEntry":34}],34:[function(e,t,r){"use strict";var n=e("./reader/readerFor"),s=e("./utils"),i=e("./compressedObject"),a=e("./crc32"),o=e("./utf8"),h=e("./compressions"),u=e("./support");function l(e,t){this.options=e,this.loadOptions=t}l.prototype={isEncrypted:function(){return 1==(1&this.bitFlag)},useUTF8:function(){return 2048==(2048&this.bitFlag)},readLocalPart:function(e){var t,r;if(e.skip(22),this.fileNameLength=e.readInt(2),r=e.readInt(2),this.fileName=e.readData(this.fileNameLength),e.skip(r),-1===this.compressedSize||-1===this.uncompressedSize)throw new Error("Bug or corrupted zip : didn't get enough information from the central directory (compressedSize === -1 || uncompressedSize === -1)");if(null===(t=function(e){for(var t in h)if(Object.prototype.hasOwnProperty.call(h,t)&&h[t].magic===e)return h[t];return null}(this.compressionMethod)))throw new Error("Corrupted zip : compression "+s.pretty(this.compressionMethod)+" unknown (inner file : "+s.transformTo("string",this.fileName)+")");this.decompressed=new i(this.compressedSize,this.uncompressedSize,this.crc32,t,e.readData(this.compressedSize))},readCentralPart:function(e){this.versionMadeBy=e.readInt(2),e.skip(2),this.bitFlag=e.readInt(2),this.compressionMethod=e.readString(2),this.date=e.readDate(),this.crc32=e.readInt(4),this.compressedSize=e.readInt(4),this.uncompressedSize=e.readInt(4);var t=e.readInt(2);if(this.extraFieldsLength=e.readInt(2),this.fileCommentLength=e.readInt(2),this.diskNumberStart=e.readInt(2),this.internalFileAttributes=e.readInt(2),this.externalFileAttributes=e.readInt(4),this.localHeaderOffset=e.readInt(4),this.isEncrypted())throw new Error("Encrypted zip are not supported");e.skip(t),this.readExtraFields(e),this.parseZIP64ExtraField(e),this.fileComment=e.readData(this.fileCommentLength)},processAttributes:function(){this.unixPermissions=null,this.dosPermissions=null;var e=this.versionMadeBy>>8;this.dir=!!(16&this.externalFileAttributes),0==e&&(this.dosPermissions=63&this.externalFileAttributes),3==e&&(this.unixPermissions=this.externalFileAttributes>>16&65535),this.dir||"/"!==this.fileNameStr.slice(-1)||(this.dir=!0)},parseZIP64ExtraField:function(){if(this.extraFields[1]){var e=n(this.extraFields[1].value);this.uncompressedSize===s.MAX_VALUE_32BITS&&(this.uncompressedSize=e.readInt(8)),this.compressedSize===s.MAX_VALUE_32BITS&&(this.compressedSize=e.readInt(8)),this.localHeaderOffset===s.MAX_VALUE_32BITS&&(this.localHeaderOffset=e.readInt(8)),this.diskNumberStart===s.MAX_VALUE_32BITS&&(this.diskNumberStart=e.readInt(4))}},readExtraFields:function(e){var t,r,n,i=e.index+this.extraFieldsLength;for(this.extraFields||(this.extraFields={});e.index+4<i;)t=e.readInt(2),r=e.readInt(2),n=e.readData(r),this.extraFields[t]={id:t,length:r,value:n};e.setIndex(i)},handleUTF8:function(){var e=u.uint8array?"uint8array":"array";if(this.useUTF8())this.fileNameStr=o.utf8decode(this.fileName),this.fileCommentStr=o.utf8decode(this.fileComment);else{var t=this.findExtraFieldUnicodePath();if(null!==t)this.fileNameStr=t;else{var r=s.transformTo(e,this.fileName);this.fileNameStr=this.loadOptions.decodeFileName(r)}var n=this.findExtraFieldUnicodeComment();if(null!==n)this.fileCommentStr=n;else{var i=s.transformTo(e,this.fileComment);this.fileCommentStr=this.loadOptions.decodeFileName(i)}}},findExtraFieldUnicodePath:function(){var e=this.extraFields[28789];if(e){var t=n(e.value);return 1!==t.readInt(1)?null:a(this.fileName)!==t.readInt(4)?null:o.utf8decode(t.readData(e.length-5))}return null},findExtraFieldUnicodeComment:function(){var e=this.extraFields[25461];if(e){var t=n(e.value);return 1!==t.readInt(1)?null:a(this.fileComment)!==t.readInt(4)?null:o.utf8decode(t.readData(e.length-5))}return null}},t.exports=l},{"./compressedObject":2,"./compressions":3,"./crc32":4,"./reader/readerFor":22,"./support":30,"./utf8":31,"./utils":32}],35:[function(e,t,r){"use strict";function n(e,t,r){this.name=e,this.dir=r.dir,this.date=r.date,this.comment=r.comment,this.unixPermissions=r.unixPermissions,this.dosPermissions=r.dosPermissions,this._data=t,this._dataBinary=r.binary,this.options={compression:r.compression,compressionOptions:r.compressionOptions}}var s=e("./stream/StreamHelper"),i=e("./stream/DataWorker"),a=e("./utf8"),o=e("./compressedObject"),h=e("./stream/GenericWorker");n.prototype={internalStream:function(e){var t=null,r="string";try{if(!e)throw new Error("No output type specified.");var n="string"===(r=e.toLowerCase())||"text"===r;"binarystring"!==r&&"text"!==r||(r="string"),t=this._decompressWorker();var i=!this._dataBinary;i&&!n&&(t=t.pipe(new a.Utf8EncodeWorker)),!i&&n&&(t=t.pipe(new a.Utf8DecodeWorker))}catch(e){(t=new h("error")).error(e)}return new s(t,r,"")},async:function(e,t){return this.internalStream(e).accumulate(t)},nodeStream:function(e,t){return this.internalStream(e||"nodebuffer").toNodejsStream(t)},_compressWorker:function(e,t){if(this._data instanceof o&&this._data.compression.magic===e.magic)return this._data.getCompressedWorker();var r=this._decompressWorker();return this._dataBinary||(r=r.pipe(new a.Utf8EncodeWorker)),o.createWorkerFrom(r,e,t)},_decompressWorker:function(){return this._data instanceof o?this._data.getContentWorker():this._data instanceof h?this._data:new i(this._data)}};for(var u=["asText","asBinary","asNodeBuffer","asUint8Array","asArrayBuffer"],l=function(){throw new Error("This method has been removed in JSZip 3.0, please check the upgrade guide.")},f=0;f<u.length;f++)n.prototype[u[f]]=l;t.exports=n},{"./compressedObject":2,"./stream/DataWorker":27,"./stream/GenericWorker":28,"./stream/StreamHelper":29,"./utf8":31}],36:[function(e,l,t){(function(t){"use strict";var r,n,e=t.MutationObserver||t.WebKitMutationObserver;if(e){var i=0,s=new e(u),a=t.document.createTextNode("");s.observe(a,{characterData:!0}),r=function(){a.data=i=++i%2}}else if(t.setImmediate||void 0===t.MessageChannel)r="document"in t&&"onreadystatechange"in t.document.createElement("script")?function(){var e=t.document.createElement("script");e.onreadystatechange=function(){u(),e.onreadystatechange=null,e.parentNode.removeChild(e),e=null},t.document.documentElement.appendChild(e)}:function(){setTimeout(u,0)};else{var o=new t.MessageChannel;o.port1.onmessage=u,r=function(){o.port2.postMessage(0)}}var h=[];function u(){var e,t;n=!0;for(var r=h.length;r;){for(t=h,h=[],e=-1;++e<r;)t[e]();r=h.length}n=!1}l.exports=function(e){1!==h.push(e)||n||r()}}).call(this,"undefined"!=typeof global?global:"undefined"!=typeof self?self:"undefined"!=typeof window?window:{})},{}],37:[function(e,t,r){"use strict";var i=e("immediate");function u(){}var l={},s=["REJECTED"],a=["FULFILLED"],n=["PENDING"];function o(e){if("function"!=typeof e)throw new TypeError("resolver must be a function");this.state=n,this.queue=[],this.outcome=void 0,e!==u&&d(this,e)}function h(e,t,r){this.promise=e,"function"==typeof t&&(this.onFulfilled=t,this.callFulfilled=this.otherCallFulfilled),"function"==typeof r&&(this.onRejected=r,this.callRejected=this.otherCallRejected)}function f(t,r,n){i(function(){var e;try{e=r(n)}catch(e){return l.reject(t,e)}e===t?l.reject(t,new TypeError("Cannot resolve promise with itself")):l.resolve(t,e)})}function c(e){var t=e&&e.then;if(e&&("object"==typeof e||"function"==typeof e)&&"function"==typeof t)return function(){t.apply(e,arguments)}}function d(t,e){var r=!1;function n(e){r||(r=!0,l.reject(t,e))}function i(e){r||(r=!0,l.resolve(t,e))}var s=p(function(){e(i,n)});"error"===s.status&&n(s.value)}function p(e,t){var r={};try{r.value=e(t),r.status="success"}catch(e){r.status="error",r.value=e}return r}(t.exports=o).prototype.finally=function(t){if("function"!=typeof t)return this;var r=this.constructor;return this.then(function(e){return r.resolve(t()).then(function(){return e})},function(e){return r.resolve(t()).then(function(){throw e})})},o.prototype.catch=function(e){return this.then(null,e)},o.prototype.then=function(e,t){if("function"!=typeof e&&this.state===a||"function"!=typeof t&&this.state===s)return this;var r=new this.constructor(u);this.state!==n?f(r,this.state===a?e:t,this.outcome):this.queue.push(new h(r,e,t));return r},h.prototype.callFulfilled=function(e){l.resolve(this.promise,e)},h.prototype.otherCallFulfilled=function(e){f(this.promise,this.onFulfilled,e)},h.prototype.callRejected=function(e){l.reject(this.promise,e)},h.prototype.otherCallRejected=function(e){f(this.promise,this.onRejected,e)},l.resolve=function(e,t){var r=p(c,t);if("error"===r.status)return l.reject(e,r.value);var n=r.value;if(n)d(e,n);else{e.state=a,e.outcome=t;for(var i=-1,s=e.queue.length;++i<s;)e.queue[i].callFulfilled(t)}return e},l.reject=function(e,t){e.state=s,e.outcome=t;for(var r=-1,n=e.queue.length;++r<n;)e.queue[r].callRejected(t);return e},o.resolve=function(e){if(e instanceof this)return e;return l.resolve(new this(u),e)},o.reject=function(e){var t=new this(u);return l.reject(t,e)},o.all=function(e){var r=this;if("[object Array]"!==Object.prototype.toString.call(e))return this.reject(new TypeError("must be an array"));var n=e.length,i=!1;if(!n)return this.resolve([]);var s=new Array(n),a=0,t=-1,o=new this(u);for(;++t<n;)h(e[t],t);return o;function h(e,t){r.resolve(e).then(function(e){s[t]=e,++a!==n||i||(i=!0,l.resolve(o,s))},function(e){i||(i=!0,l.reject(o,e))})}},o.race=function(e){var t=this;if("[object Array]"!==Object.prototype.toString.call(e))return this.reject(new TypeError("must be an array"));var r=e.length,n=!1;if(!r)return this.resolve([]);var i=-1,s=new this(u);for(;++i<r;)a=e[i],t.resolve(a).then(function(e){n||(n=!0,l.resolve(s,e))},function(e){n||(n=!0,l.reject(s,e))});var a;return s}},{immediate:36}],38:[function(e,t,r){"use strict";var n={};(0,e("./lib/utils/common").assign)(n,e("./lib/deflate"),e("./lib/inflate"),e("./lib/zlib/constants")),t.exports=n},{"./lib/deflate":39,"./lib/inflate":40,"./lib/utils/common":41,"./lib/zlib/constants":44}],39:[function(e,t,r){"use strict";var a=e("./zlib/deflate"),o=e("./utils/common"),h=e("./utils/strings"),i=e("./zlib/messages"),s=e("./zlib/zstream"),u=Object.prototype.toString,l=0,f=-1,c=0,d=8;function p(e){if(!(this instanceof p))return new p(e);this.options=o.assign({level:f,method:d,chunkSize:16384,windowBits:15,memLevel:8,strategy:c,to:""},e||{});var t=this.options;t.raw&&0<t.windowBits?t.windowBits=-t.windowBits:t.gzip&&0<t.windowBits&&t.windowBits<16&&(t.windowBits+=16),this.err=0,this.msg="",this.ended=!1,this.chunks=[],this.strm=new s,this.strm.avail_out=0;var r=a.deflateInit2(this.strm,t.level,t.method,t.windowBits,t.memLevel,t.strategy);if(r!==l)throw new Error(i[r]);if(t.header&&a.deflateSetHeader(this.strm,t.header),t.dictionary){var n;if(n="string"==typeof t.dictionary?h.string2buf(t.dictionary):"[object ArrayBuffer]"===u.call(t.dictionary)?new Uint8Array(t.dictionary):t.dictionary,(r=a.deflateSetDictionary(this.strm,n))!==l)throw new Error(i[r]);this._dict_set=!0}}function n(e,t){var r=new p(t);if(r.push(e,!0),r.err)throw r.msg||i[r.err];return r.result}p.prototype.push=function(e,t){var r,n,i=this.strm,s=this.options.chunkSize;if(this.ended)return!1;n=t===~~t?t:!0===t?4:0,"string"==typeof e?i.input=h.string2buf(e):"[object ArrayBuffer]"===u.call(e)?i.input=new Uint8Array(e):i.input=e,i.next_in=0,i.avail_in=i.input.length;do{if(0===i.avail_out&&(i.output=new o.Buf8(s),i.next_out=0,i.avail_out=s),1!==(r=a.deflate(i,n))&&r!==l)return this.onEnd(r),!(this.ended=!0);0!==i.avail_out&&(0!==i.avail_in||4!==n&&2!==n)||("string"===this.options.to?this.onData(h.buf2binstring(o.shrinkBuf(i.output,i.next_out))):this.onData(o.shrinkBuf(i.output,i.next_out)))}while((0<i.avail_in||0===i.avail_out)&&1!==r);return 4===n?(r=a.deflateEnd(this.strm),this.onEnd(r),this.ended=!0,r===l):2!==n||(this.onEnd(l),!(i.avail_out=0))},p.prototype.onData=function(e){this.chunks.push(e)},p.prototype.onEnd=function(e){e===l&&("string"===this.options.to?this.result=this.chunks.join(""):this.result=o.flattenChunks(this.chunks)),this.chunks=[],this.err=e,this.msg=this.strm.msg},r.Deflate=p,r.deflate=n,r.deflateRaw=function(e,t){return(t=t||{}).raw=!0,n(e,t)},r.gzip=function(e,t){return(t=t||{}).gzip=!0,n(e,t)}},{"./utils/common":41,"./utils/strings":42,"./zlib/deflate":46,"./zlib/messages":51,"./zlib/zstream":53}],40:[function(e,t,r){"use strict";var c=e("./zlib/inflate"),d=e("./utils/common"),p=e("./utils/strings"),m=e("./zlib/constants"),n=e("./zlib/messages"),i=e("./zlib/zstream"),s=e("./zlib/gzheader"),_=Object.prototype.toString;function a(e){if(!(this instanceof a))return new a(e);this.options=d.assign({chunkSize:16384,windowBits:0,to:""},e||{});var t=this.options;t.raw&&0<=t.windowBits&&t.windowBits<16&&(t.windowBits=-t.windowBits,0===t.windowBits&&(t.windowBits=-15)),!(0<=t.windowBits&&t.windowBits<16)||e&&e.windowBits||(t.windowBits+=32),15<t.windowBits&&t.windowBits<48&&0==(15&t.windowBits)&&(t.windowBits|=15),this.err=0,this.msg="",this.ended=!1,this.chunks=[],this.strm=new i,this.strm.avail_out=0;var r=c.inflateInit2(this.strm,t.windowBits);if(r!==m.Z_OK)throw new Error(n[r]);this.header=new s,c.inflateGetHeader(this.strm,this.header)}function o(e,t){var r=new a(t);if(r.push(e,!0),r.err)throw r.msg||n[r.err];return r.result}a.prototype.push=function(e,t){var r,n,i,s,a,o,h=this.strm,u=this.options.chunkSize,l=this.options.dictionary,f=!1;if(this.ended)return!1;n=t===~~t?t:!0===t?m.Z_FINISH:m.Z_NO_FLUSH,"string"==typeof e?h.input=p.binstring2buf(e):"[object ArrayBuffer]"===_.call(e)?h.input=new Uint8Array(e):h.input=e,h.next_in=0,h.avail_in=h.input.length;do{if(0===h.avail_out&&(h.output=new d.Buf8(u),h.next_out=0,h.avail_out=u),(r=c.inflate(h,m.Z_NO_FLUSH))===m.Z_NEED_DICT&&l&&(o="string"==typeof l?p.string2buf(l):"[object ArrayBuffer]"===_.call(l)?new Uint8Array(l):l,r=c.inflateSetDictionary(this.strm,o)),r===m.Z_BUF_ERROR&&!0===f&&(r=m.Z_OK,f=!1),r!==m.Z_STREAM_END&&r!==m.Z_OK)return this.onEnd(r),!(this.ended=!0);h.next_out&&(0!==h.avail_out&&r!==m.Z_STREAM_END&&(0!==h.avail_in||n!==m.Z_FINISH&&n!==m.Z_SYNC_FLUSH)||("string"===this.options.to?(i=p.utf8border(h.output,h.next_out),s=h.next_out-i,a=p.buf2string(h.output,i),h.next_out=s,h.avail_out=u-s,s&&d.arraySet(h.output,h.output,i,s,0),this.onData(a)):this.onData(d.shrinkBuf(h.output,h.next_out)))),0===h.avail_in&&0===h.avail_out&&(f=!0)}while((0<h.avail_in||0===h.avail_out)&&r!==m.Z_STREAM_END);return r===m.Z_STREAM_END&&(n=m.Z_FINISH),n===m.Z_FINISH?(r=c.inflateEnd(this.strm),this.onEnd(r),this.ended=!0,r===m.Z_OK):n!==m.Z_SYNC_FLUSH||(this.onEnd(m.Z_OK),!(h.avail_out=0))},a.prototype.onData=function(e){this.chunks.push(e)},a.prototype.onEnd=function(e){e===m.Z_OK&&("string"===this.options.to?this.result=this.chunks.join(""):this.result=d.flattenChunks(this.chunks)),this.chunks=[],this.err=e,this.msg=this.strm.msg},r.Inflate=a,r.inflate=o,r.inflateRaw=function(e,t){return(t=t||{}).raw=!0,o(e,t)},r.ungzip=o},{"./utils/common":41,"./utils/strings":42,"./zlib/constants":44,"./zlib/gzheader":47,"./zlib/inflate":49,"./zlib/messages":51,"./zlib/zstream":53}],41:[function(e,t,r){"use strict";var n="undefined"!=typeof Uint8Array&&"undefined"!=typeof Uint16Array&&"undefined"!=typeof Int32Array;r.assign=function(e){for(var t=Array.prototype.slice.call(arguments,1);t.length;){var r=t.shift();if(r){if("object"!=typeof r)throw new TypeError(r+"must be non-object");for(var n in r)r.hasOwnProperty(n)&&(e[n]=r[n])}}return e},r.shrinkBuf=function(e,t){return e.length===t?e:e.subarray?e.subarray(0,t):(e.length=t,e)};var i={arraySet:function(e,t,r,n,i){if(t.subarray&&e.subarray)e.set(t.subarray(r,r+n),i);else for(var s=0;s<n;s++)e[i+s]=t[r+s]},flattenChunks:function(e){var t,r,n,i,s,a;for(t=n=0,r=e.length;t<r;t++)n+=e[t].length;for(a=new Uint8Array(n),t=i=0,r=e.length;t<r;t++)s=e[t],a.set(s,i),i+=s.length;return a}},s={arraySet:function(e,t,r,n,i){for(var s=0;s<n;s++)e[i+s]=t[r+s]},flattenChunks:function(e){return[].concat.apply([],e)}};r.setTyped=function(e){e?(r.Buf8=Uint8Array,r.Buf16=Uint16Array,r.Buf32=Int32Array,r.assign(r,i)):(r.Buf8=Array,r.Buf16=Array,r.Buf32=Array,r.assign(r,s))},r.setTyped(n)},{}],42:[function(e,t,r){"use strict";var h=e("./common"),i=!0,s=!0;try{String.fromCharCode.apply(null,[0])}catch(e){i=!1}try{String.fromCharCode.apply(null,new Uint8Array(1))}catch(e){s=!1}for(var u=new h.Buf8(256),n=0;n<256;n++)u[n]=252<=n?6:248<=n?5:240<=n?4:224<=n?3:192<=n?2:1;function l(e,t){if(t<65537&&(e.subarray&&s||!e.subarray&&i))return String.fromCharCode.apply(null,h.shrinkBuf(e,t));for(var r="",n=0;n<t;n++)r+=String.fromCharCode(e[n]);return r}u[254]=u[254]=1,r.string2buf=function(e){var t,r,n,i,s,a=e.length,o=0;for(i=0;i<a;i++)55296==(64512&(r=e.charCodeAt(i)))&&i+1<a&&56320==(64512&(n=e.charCodeAt(i+1)))&&(r=65536+(r-55296<<10)+(n-56320),i++),o+=r<128?1:r<2048?2:r<65536?3:4;for(t=new h.Buf8(o),i=s=0;s<o;i++)55296==(64512&(r=e.charCodeAt(i)))&&i+1<a&&56320==(64512&(n=e.charCodeAt(i+1)))&&(r=65536+(r-55296<<10)+(n-56320),i++),r<128?t[s++]=r:(r<2048?t[s++]=192|r>>>6:(r<65536?t[s++]=224|r>>>12:(t[s++]=240|r>>>18,t[s++]=128|r>>>12&63),t[s++]=128|r>>>6&63),t[s++]=128|63&r);return t},r.buf2binstring=function(e){return l(e,e.length)},r.binstring2buf=function(e){for(var t=new h.Buf8(e.length),r=0,n=t.length;r<n;r++)t[r]=e.charCodeAt(r);return t},r.buf2string=function(e,t){var r,n,i,s,a=t||e.length,o=new Array(2*a);for(r=n=0;r<a;)if((i=e[r++])<128)o[n++]=i;else if(4<(s=u[i]))o[n++]=65533,r+=s-1;else{for(i&=2===s?31:3===s?15:7;1<s&&r<a;)i=i<<6|63&e[r++],s--;1<s?o[n++]=65533:i<65536?o[n++]=i:(i-=65536,o[n++]=55296|i>>10&1023,o[n++]=56320|1023&i)}return l(o,n)},r.utf8border=function(e,t){var r;for((t=t||e.length)>e.length&&(t=e.length),r=t-1;0<=r&&128==(192&e[r]);)r--;return r<0?t:0===r?t:r+u[e[r]]>t?r:t}},{"./common":41}],43:[function(e,t,r){"use strict";t.exports=function(e,t,r,n){for(var i=65535&e|0,s=e>>>16&65535|0,a=0;0!==r;){for(r-=a=2e3<r?2e3:r;s=s+(i=i+t[n++]|0)|0,--a;);i%=65521,s%=65521}return i|s<<16|0}},{}],44:[function(e,t,r){"use strict";t.exports={Z_NO_FLUSH:0,Z_PARTIAL_FLUSH:1,Z_SYNC_FLUSH:2,Z_FULL_FLUSH:3,Z_FINISH:4,Z_BLOCK:5,Z_TREES:6,Z_OK:0,Z_STREAM_END:1,Z_NEED_DICT:2,Z_ERRNO:-1,Z_STREAM_ERROR:-2,Z_DATA_ERROR:-3,Z_BUF_ERROR:-5,Z_NO_COMPRESSION:0,Z_BEST_SPEED:1,Z_BEST_COMPRESSION:9,Z_DEFAULT_COMPRESSION:-1,Z_FILTERED:1,Z_HUFFMAN_ONLY:2,Z_RLE:3,Z_FIXED:4,Z_DEFAULT_STRATEGY:0,Z_BINARY:0,Z_TEXT:1,Z_UNKNOWN:2,Z_DEFLATED:8}},{}],45:[function(e,t,r){"use strict";var o=function(){for(var e,t=[],r=0;r<256;r++){e=r;for(var n=0;n<8;n++)e=1&e?3988292384^e>>>1:e>>>1;t[r]=e}return t}();t.exports=function(e,t,r,n){var i=o,s=n+r;e^=-1;for(var a=n;a<s;a++)e=e>>>8^i[255&(e^t[a])];return-1^e}},{}],46:[function(e,t,r){"use strict";var h,c=e("../utils/common"),u=e("./trees"),d=e("./adler32"),p=e("./crc32"),n=e("./messages"),l=0,f=4,m=0,_=-2,g=-1,b=4,i=2,v=8,y=9,s=286,a=30,o=19,w=2*s+1,k=15,x=3,S=258,z=S+x+1,C=42,E=113,A=1,I=2,O=3,B=4;function R(e,t){return e.msg=n[t],t}function T(e){return(e<<1)-(4<e?9:0)}function D(e){for(var t=e.length;0<=--t;)e[t]=0}function F(e){var t=e.state,r=t.pending;r>e.avail_out&&(r=e.avail_out),0!==r&&(c.arraySet(e.output,t.pending_buf,t.pending_out,r,e.next_out),e.next_out+=r,t.pending_out+=r,e.total_out+=r,e.avail_out-=r,t.pending-=r,0===t.pending&&(t.pending_out=0))}function N(e,t){u._tr_flush_block(e,0<=e.block_start?e.block_start:-1,e.strstart-e.block_start,t),e.block_start=e.strstart,F(e.strm)}function U(e,t){e.pending_buf[e.pending++]=t}function P(e,t){e.pending_buf[e.pending++]=t>>>8&255,e.pending_buf[e.pending++]=255&t}function L(e,t){var r,n,i=e.max_chain_length,s=e.strstart,a=e.prev_length,o=e.nice_match,h=e.strstart>e.w_size-z?e.strstart-(e.w_size-z):0,u=e.window,l=e.w_mask,f=e.prev,c=e.strstart+S,d=u[s+a-1],p=u[s+a];e.prev_length>=e.good_match&&(i>>=2),o>e.lookahead&&(o=e.lookahead);do{if(u[(r=t)+a]===p&&u[r+a-1]===d&&u[r]===u[s]&&u[++r]===u[s+1]){s+=2,r++;do{}while(u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&s<c);if(n=S-(c-s),s=c-S,a<n){if(e.match_start=t,o<=(a=n))break;d=u[s+a-1],p=u[s+a]}}}while((t=f[t&l])>h&&0!=--i);return a<=e.lookahead?a:e.lookahead}function j(e){var t,r,n,i,s,a,o,h,u,l,f=e.w_size;do{if(i=e.window_size-e.lookahead-e.strstart,e.strstart>=f+(f-z)){for(c.arraySet(e.window,e.window,f,f,0),e.match_start-=f,e.strstart-=f,e.block_start-=f,t=r=e.hash_size;n=e.head[--t],e.head[t]=f<=n?n-f:0,--r;);for(t=r=f;n=e.prev[--t],e.prev[t]=f<=n?n-f:0,--r;);i+=f}if(0===e.strm.avail_in)break;if(a=e.strm,o=e.window,h=e.strstart+e.lookahead,u=i,l=void 0,l=a.avail_in,u<l&&(l=u),r=0===l?0:(a.avail_in-=l,c.arraySet(o,a.input,a.next_in,l,h),1===a.state.wrap?a.adler=d(a.adler,o,l,h):2===a.state.wrap&&(a.adler=p(a.adler,o,l,h)),a.next_in+=l,a.total_in+=l,l),e.lookahead+=r,e.lookahead+e.insert>=x)for(s=e.strstart-e.insert,e.ins_h=e.window[s],e.ins_h=(e.ins_h<<e.hash_shift^e.window[s+1])&e.hash_mask;e.insert&&(e.ins_h=(e.ins_h<<e.hash_shift^e.window[s+x-1])&e.hash_mask,e.prev[s&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=s,s++,e.insert--,!(e.lookahead+e.insert<x)););}while(e.lookahead<z&&0!==e.strm.avail_in)}function Z(e,t){for(var r,n;;){if(e.lookahead<z){if(j(e),e.lookahead<z&&t===l)return A;if(0===e.lookahead)break}if(r=0,e.lookahead>=x&&(e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+x-1])&e.hash_mask,r=e.prev[e.strstart&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=e.strstart),0!==r&&e.strstart-r<=e.w_size-z&&(e.match_length=L(e,r)),e.match_length>=x)if(n=u._tr_tally(e,e.strstart-e.match_start,e.match_length-x),e.lookahead-=e.match_length,e.match_length<=e.max_lazy_match&&e.lookahead>=x){for(e.match_length--;e.strstart++,e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+x-1])&e.hash_mask,r=e.prev[e.strstart&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=e.strstart,0!=--e.match_length;);e.strstart++}else e.strstart+=e.match_length,e.match_length=0,e.ins_h=e.window[e.strstart],e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+1])&e.hash_mask;else n=u._tr_tally(e,0,e.window[e.strstart]),e.lookahead--,e.strstart++;if(n&&(N(e,!1),0===e.strm.avail_out))return A}return e.insert=e.strstart<x-1?e.strstart:x-1,t===f?(N(e,!0),0===e.strm.avail_out?O:B):e.last_lit&&(N(e,!1),0===e.strm.avail_out)?A:I}function W(e,t){for(var r,n,i;;){if(e.lookahead<z){if(j(e),e.lookahead<z&&t===l)return A;if(0===e.lookahead)break}if(r=0,e.lookahead>=x&&(e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+x-1])&e.hash_mask,r=e.prev[e.strstart&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=e.strstart),e.prev_length=e.match_length,e.prev_match=e.match_start,e.match_length=x-1,0!==r&&e.prev_length<e.max_lazy_match&&e.strstart-r<=e.w_size-z&&(e.match_length=L(e,r),e.match_length<=5&&(1===e.strategy||e.match_length===x&&4096<e.strstart-e.match_start)&&(e.match_length=x-1)),e.prev_length>=x&&e.match_length<=e.prev_length){for(i=e.strstart+e.lookahead-x,n=u._tr_tally(e,e.strstart-1-e.prev_match,e.prev_length-x),e.lookahead-=e.prev_length-1,e.prev_length-=2;++e.strstart<=i&&(e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+x-1])&e.hash_mask,r=e.prev[e.strstart&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=e.strstart),0!=--e.prev_length;);if(e.match_available=0,e.match_length=x-1,e.strstart++,n&&(N(e,!1),0===e.strm.avail_out))return A}else if(e.match_available){if((n=u._tr_tally(e,0,e.window[e.strstart-1]))&&N(e,!1),e.strstart++,e.lookahead--,0===e.strm.avail_out)return A}else e.match_available=1,e.strstart++,e.lookahead--}return e.match_available&&(n=u._tr_tally(e,0,e.window[e.strstart-1]),e.match_available=0),e.insert=e.strstart<x-1?e.strstart:x-1,t===f?(N(e,!0),0===e.strm.avail_out?O:B):e.last_lit&&(N(e,!1),0===e.strm.avail_out)?A:I}function M(e,t,r,n,i){this.good_length=e,this.max_lazy=t,this.nice_length=r,this.max_chain=n,this.func=i}function H(){this.strm=null,this.status=0,this.pending_buf=null,this.pending_buf_size=0,this.pending_out=0,this.pending=0,this.wrap=0,this.gzhead=null,this.gzindex=0,this.method=v,this.last_flush=-1,this.w_size=0,this.w_bits=0,this.w_mask=0,this.window=null,this.window_size=0,this.prev=null,this.head=null,this.ins_h=0,this.hash_size=0,this.hash_bits=0,this.hash_mask=0,this.hash_shift=0,this.block_start=0,this.match_length=0,this.prev_match=0,this.match_available=0,this.strstart=0,this.match_start=0,this.lookahead=0,this.prev_length=0,this.max_chain_length=0,this.max_lazy_match=0,this.level=0,this.strategy=0,this.good_match=0,this.nice_match=0,this.dyn_ltree=new c.Buf16(2*w),this.dyn_dtree=new c.Buf16(2*(2*a+1)),this.bl_tree=new c.Buf16(2*(2*o+1)),D(this.dyn_ltree),D(this.dyn_dtree),D(this.bl_tree),this.l_desc=null,this.d_desc=null,this.bl_desc=null,this.bl_count=new c.Buf16(k+1),this.heap=new c.Buf16(2*s+1),D(this.heap),this.heap_len=0,this.heap_max=0,this.depth=new c.Buf16(2*s+1),D(this.depth),this.l_buf=0,this.lit_bufsize=0,this.last_lit=0,this.d_buf=0,this.opt_len=0,this.static_len=0,this.matches=0,this.insert=0,this.bi_buf=0,this.bi_valid=0}function G(e){var t;return e&&e.state?(e.total_in=e.total_out=0,e.data_type=i,(t=e.state).pending=0,t.pending_out=0,t.wrap<0&&(t.wrap=-t.wrap),t.status=t.wrap?C:E,e.adler=2===t.wrap?0:1,t.last_flush=l,u._tr_init(t),m):R(e,_)}function K(e){var t=G(e);return t===m&&function(e){e.window_size=2*e.w_size,D(e.head),e.max_lazy_match=h[e.level].max_lazy,e.good_match=h[e.level].good_length,e.nice_match=h[e.level].nice_length,e.max_chain_length=h[e.level].max_chain,e.strstart=0,e.block_start=0,e.lookahead=0,e.insert=0,e.match_length=e.prev_length=x-1,e.match_available=0,e.ins_h=0}(e.state),t}function Y(e,t,r,n,i,s){if(!e)return _;var a=1;if(t===g&&(t=6),n<0?(a=0,n=-n):15<n&&(a=2,n-=16),i<1||y<i||r!==v||n<8||15<n||t<0||9<t||s<0||b<s)return R(e,_);8===n&&(n=9);var o=new H;return(e.state=o).strm=e,o.wrap=a,o.gzhead=null,o.w_bits=n,o.w_size=1<<o.w_bits,o.w_mask=o.w_size-1,o.hash_bits=i+7,o.hash_size=1<<o.hash_bits,o.hash_mask=o.hash_size-1,o.hash_shift=~~((o.hash_bits+x-1)/x),o.window=new c.Buf8(2*o.w_size),o.head=new c.Buf16(o.hash_size),o.prev=new c.Buf16(o.w_size),o.lit_bufsize=1<<i+6,o.pending_buf_size=4*o.lit_bufsize,o.pending_buf=new c.Buf8(o.pending_buf_size),o.d_buf=1*o.lit_bufsize,o.l_buf=3*o.lit_bufsize,o.level=t,o.strategy=s,o.method=r,K(e)}h=[new M(0,0,0,0,function(e,t){var r=65535;for(r>e.pending_buf_size-5&&(r=e.pending_buf_size-5);;){if(e.lookahead<=1){if(j(e),0===e.lookahead&&t===l)return A;if(0===e.lookahead)break}e.strstart+=e.lookahead,e.lookahead=0;var n=e.block_start+r;if((0===e.strstart||e.strstart>=n)&&(e.lookahead=e.strstart-n,e.strstart=n,N(e,!1),0===e.strm.avail_out))return A;if(e.strstart-e.block_start>=e.w_size-z&&(N(e,!1),0===e.strm.avail_out))return A}return e.insert=0,t===f?(N(e,!0),0===e.strm.avail_out?O:B):(e.strstart>e.block_start&&(N(e,!1),e.strm.avail_out),A)}),new M(4,4,8,4,Z),new M(4,5,16,8,Z),new M(4,6,32,32,Z),new M(4,4,16,16,W),new M(8,16,32,32,W),new M(8,16,128,128,W),new M(8,32,128,256,W),new M(32,128,258,1024,W),new M(32,258,258,4096,W)],r.deflateInit=function(e,t){return Y(e,t,v,15,8,0)},r.deflateInit2=Y,r.deflateReset=K,r.deflateResetKeep=G,r.deflateSetHeader=function(e,t){return e&&e.state?2!==e.state.wrap?_:(e.state.gzhead=t,m):_},r.deflate=function(e,t){var r,n,i,s;if(!e||!e.state||5<t||t<0)return e?R(e,_):_;if(n=e.state,!e.output||!e.input&&0!==e.avail_in||666===n.status&&t!==f)return R(e,0===e.avail_out?-5:_);if(n.strm=e,r=n.last_flush,n.last_flush=t,n.status===C)if(2===n.wrap)e.adler=0,U(n,31),U(n,139),U(n,8),n.gzhead?(U(n,(n.gzhead.text?1:0)+(n.gzhead.hcrc?2:0)+(n.gzhead.extra?4:0)+(n.gzhead.name?8:0)+(n.gzhead.comment?16:0)),U(n,255&n.gzhead.time),U(n,n.gzhead.time>>8&255),U(n,n.gzhead.time>>16&255),U(n,n.gzhead.time>>24&255),U(n,9===n.level?2:2<=n.strategy||n.level<2?4:0),U(n,255&n.gzhead.os),n.gzhead.extra&&n.gzhead.extra.length&&(U(n,255&n.gzhead.extra.length),U(n,n.gzhead.extra.length>>8&255)),n.gzhead.hcrc&&(e.adler=p(e.adler,n.pending_buf,n.pending,0)),n.gzindex=0,n.status=69):(U(n,0),U(n,0),U(n,0),U(n,0),U(n,0),U(n,9===n.level?2:2<=n.strategy||n.level<2?4:0),U(n,3),n.status=E);else{var a=v+(n.w_bits-8<<4)<<8;a|=(2<=n.strategy||n.level<2?0:n.level<6?1:6===n.level?2:3)<<6,0!==n.strstart&&(a|=32),a+=31-a%31,n.status=E,P(n,a),0!==n.strstart&&(P(n,e.adler>>>16),P(n,65535&e.adler)),e.adler=1}if(69===n.status)if(n.gzhead.extra){for(i=n.pending;n.gzindex<(65535&n.gzhead.extra.length)&&(n.pending!==n.pending_buf_size||(n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),F(e),i=n.pending,n.pending!==n.pending_buf_size));)U(n,255&n.gzhead.extra[n.gzindex]),n.gzindex++;n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),n.gzindex===n.gzhead.extra.length&&(n.gzindex=0,n.status=73)}else n.status=73;if(73===n.status)if(n.gzhead.name){i=n.pending;do{if(n.pending===n.pending_buf_size&&(n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),F(e),i=n.pending,n.pending===n.pending_buf_size)){s=1;break}s=n.gzindex<n.gzhead.name.length?255&n.gzhead.name.charCodeAt(n.gzindex++):0,U(n,s)}while(0!==s);n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),0===s&&(n.gzindex=0,n.status=91)}else n.status=91;if(91===n.status)if(n.gzhead.comment){i=n.pending;do{if(n.pending===n.pending_buf_size&&(n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),F(e),i=n.pending,n.pending===n.pending_buf_size)){s=1;break}s=n.gzindex<n.gzhead.comment.length?255&n.gzhead.comment.charCodeAt(n.gzindex++):0,U(n,s)}while(0!==s);n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),0===s&&(n.status=103)}else n.status=103;if(103===n.status&&(n.gzhead.hcrc?(n.pending+2>n.pending_buf_size&&F(e),n.pending+2<=n.pending_buf_size&&(U(n,255&e.adler),U(n,e.adler>>8&255),e.adler=0,n.status=E)):n.status=E),0!==n.pending){if(F(e),0===e.avail_out)return n.last_flush=-1,m}else if(0===e.avail_in&&T(t)<=T(r)&&t!==f)return R(e,-5);if(666===n.status&&0!==e.avail_in)return R(e,-5);if(0!==e.avail_in||0!==n.lookahead||t!==l&&666!==n.status){var o=2===n.strategy?function(e,t){for(var r;;){if(0===e.lookahead&&(j(e),0===e.lookahead)){if(t===l)return A;break}if(e.match_length=0,r=u._tr_tally(e,0,e.window[e.strstart]),e.lookahead--,e.strstart++,r&&(N(e,!1),0===e.strm.avail_out))return A}return e.insert=0,t===f?(N(e,!0),0===e.strm.avail_out?O:B):e.last_lit&&(N(e,!1),0===e.strm.avail_out)?A:I}(n,t):3===n.strategy?function(e,t){for(var r,n,i,s,a=e.window;;){if(e.lookahead<=S){if(j(e),e.lookahead<=S&&t===l)return A;if(0===e.lookahead)break}if(e.match_length=0,e.lookahead>=x&&0<e.strstart&&(n=a[i=e.strstart-1])===a[++i]&&n===a[++i]&&n===a[++i]){s=e.strstart+S;do{}while(n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&i<s);e.match_length=S-(s-i),e.match_length>e.lookahead&&(e.match_length=e.lookahead)}if(e.match_length>=x?(r=u._tr_tally(e,1,e.match_length-x),e.lookahead-=e.match_length,e.strstart+=e.match_length,e.match_length=0):(r=u._tr_tally(e,0,e.window[e.strstart]),e.lookahead--,e.strstart++),r&&(N(e,!1),0===e.strm.avail_out))return A}return e.insert=0,t===f?(N(e,!0),0===e.strm.avail_out?O:B):e.last_lit&&(N(e,!1),0===e.strm.avail_out)?A:I}(n,t):h[n.level].func(n,t);if(o!==O&&o!==B||(n.status=666),o===A||o===O)return 0===e.avail_out&&(n.last_flush=-1),m;if(o===I&&(1===t?u._tr_align(n):5!==t&&(u._tr_stored_block(n,0,0,!1),3===t&&(D(n.head),0===n.lookahead&&(n.strstart=0,n.block_start=0,n.insert=0))),F(e),0===e.avail_out))return n.last_flush=-1,m}return t!==f?m:n.wrap<=0?1:(2===n.wrap?(U(n,255&e.adler),U(n,e.adler>>8&255),U(n,e.adler>>16&255),U(n,e.adler>>24&255),U(n,255&e.total_in),U(n,e.total_in>>8&255),U(n,e.total_in>>16&255),U(n,e.total_in>>24&255)):(P(n,e.adler>>>16),P(n,65535&e.adler)),F(e),0<n.wrap&&(n.wrap=-n.wrap),0!==n.pending?m:1)},r.deflateEnd=function(e){var t;return e&&e.state?(t=e.state.status)!==C&&69!==t&&73!==t&&91!==t&&103!==t&&t!==E&&666!==t?R(e,_):(e.state=null,t===E?R(e,-3):m):_},r.deflateSetDictionary=function(e,t){var r,n,i,s,a,o,h,u,l=t.length;if(!e||!e.state)return _;if(2===(s=(r=e.state).wrap)||1===s&&r.status!==C||r.lookahead)return _;for(1===s&&(e.adler=d(e.adler,t,l,0)),r.wrap=0,l>=r.w_size&&(0===s&&(D(r.head),r.strstart=0,r.block_start=0,r.insert=0),u=new c.Buf8(r.w_size),c.arraySet(u,t,l-r.w_size,r.w_size,0),t=u,l=r.w_size),a=e.avail_in,o=e.next_in,h=e.input,e.avail_in=l,e.next_in=0,e.input=t,j(r);r.lookahead>=x;){for(n=r.strstart,i=r.lookahead-(x-1);r.ins_h=(r.ins_h<<r.hash_shift^r.window[n+x-1])&r.hash_mask,r.prev[n&r.w_mask]=r.head[r.ins_h],r.head[r.ins_h]=n,n++,--i;);r.strstart=n,r.lookahead=x-1,j(r)}return r.strstart+=r.lookahead,r.block_start=r.strstart,r.insert=r.lookahead,r.lookahead=0,r.match_length=r.prev_length=x-1,r.match_available=0,e.next_in=o,e.input=h,e.avail_in=a,r.wrap=s,m},r.deflateInfo="pako deflate (from Nodeca project)"},{"../utils/common":41,"./adler32":43,"./crc32":45,"./messages":51,"./trees":52}],47:[function(e,t,r){"use strict";t.exports=function(){this.text=0,this.time=0,this.xflags=0,this.os=0,this.extra=null,this.extra_len=0,this.name="",this.comment="",this.hcrc=0,this.done=!1}},{}],48:[function(e,t,r){"use strict";t.exports=function(e,t){var r,n,i,s,a,o,h,u,l,f,c,d,p,m,_,g,b,v,y,w,k,x,S,z,C;r=e.state,n=e.next_in,z=e.input,i=n+(e.avail_in-5),s=e.next_out,C=e.output,a=s-(t-e.avail_out),o=s+(e.avail_out-257),h=r.dmax,u=r.wsize,l=r.whave,f=r.wnext,c=r.window,d=r.hold,p=r.bits,m=r.lencode,_=r.distcode,g=(1<<r.lenbits)-1,b=(1<<r.distbits)-1;e:do{p<15&&(d+=z[n++]<<p,p+=8,d+=z[n++]<<p,p+=8),v=m[d&g];t:for(;;){if(d>>>=y=v>>>24,p-=y,0===(y=v>>>16&255))C[s++]=65535&v;else{if(!(16&y)){if(0==(64&y)){v=m[(65535&v)+(d&(1<<y)-1)];continue t}if(32&y){r.mode=12;break e}e.msg="invalid literal/length code",r.mode=30;break e}w=65535&v,(y&=15)&&(p<y&&(d+=z[n++]<<p,p+=8),w+=d&(1<<y)-1,d>>>=y,p-=y),p<15&&(d+=z[n++]<<p,p+=8,d+=z[n++]<<p,p+=8),v=_[d&b];r:for(;;){if(d>>>=y=v>>>24,p-=y,!(16&(y=v>>>16&255))){if(0==(64&y)){v=_[(65535&v)+(d&(1<<y)-1)];continue r}e.msg="invalid distance code",r.mode=30;break e}if(k=65535&v,p<(y&=15)&&(d+=z[n++]<<p,(p+=8)<y&&(d+=z[n++]<<p,p+=8)),h<(k+=d&(1<<y)-1)){e.msg="invalid distance too far back",r.mode=30;break e}if(d>>>=y,p-=y,(y=s-a)<k){if(l<(y=k-y)&&r.sane){e.msg="invalid distance too far back",r.mode=30;break e}if(S=c,(x=0)===f){if(x+=u-y,y<w){for(w-=y;C[s++]=c[x++],--y;);x=s-k,S=C}}else if(f<y){if(x+=u+f-y,(y-=f)<w){for(w-=y;C[s++]=c[x++],--y;);if(x=0,f<w){for(w-=y=f;C[s++]=c[x++],--y;);x=s-k,S=C}}}else if(x+=f-y,y<w){for(w-=y;C[s++]=c[x++],--y;);x=s-k,S=C}for(;2<w;)C[s++]=S[x++],C[s++]=S[x++],C[s++]=S[x++],w-=3;w&&(C[s++]=S[x++],1<w&&(C[s++]=S[x++]))}else{for(x=s-k;C[s++]=C[x++],C[s++]=C[x++],C[s++]=C[x++],2<(w-=3););w&&(C[s++]=C[x++],1<w&&(C[s++]=C[x++]))}break}}break}}while(n<i&&s<o);n-=w=p>>3,d&=(1<<(p-=w<<3))-1,e.next_in=n,e.next_out=s,e.avail_in=n<i?i-n+5:5-(n-i),e.avail_out=s<o?o-s+257:257-(s-o),r.hold=d,r.bits=p}},{}],49:[function(e,t,r){"use strict";var I=e("../utils/common"),O=e("./adler32"),B=e("./crc32"),R=e("./inffast"),T=e("./inftrees"),D=1,F=2,N=0,U=-2,P=1,n=852,i=592;function L(e){return(e>>>24&255)+(e>>>8&65280)+((65280&e)<<8)+((255&e)<<24)}function s(){this.mode=0,this.last=!1,this.wrap=0,this.havedict=!1,this.flags=0,this.dmax=0,this.check=0,this.total=0,this.head=null,this.wbits=0,this.wsize=0,this.whave=0,this.wnext=0,this.window=null,this.hold=0,this.bits=0,this.length=0,this.offset=0,this.extra=0,this.lencode=null,this.distcode=null,this.lenbits=0,this.distbits=0,this.ncode=0,this.nlen=0,this.ndist=0,this.have=0,this.next=null,this.lens=new I.Buf16(320),this.work=new I.Buf16(288),this.lendyn=null,this.distdyn=null,this.sane=0,this.back=0,this.was=0}function a(e){var t;return e&&e.state?(t=e.state,e.total_in=e.total_out=t.total=0,e.msg="",t.wrap&&(e.adler=1&t.wrap),t.mode=P,t.last=0,t.havedict=0,t.dmax=32768,t.head=null,t.hold=0,t.bits=0,t.lencode=t.lendyn=new I.Buf32(n),t.distcode=t.distdyn=new I.Buf32(i),t.sane=1,t.back=-1,N):U}function o(e){var t;return e&&e.state?((t=e.state).wsize=0,t.whave=0,t.wnext=0,a(e)):U}function h(e,t){var r,n;return e&&e.state?(n=e.state,t<0?(r=0,t=-t):(r=1+(t>>4),t<48&&(t&=15)),t&&(t<8||15<t)?U:(null!==n.window&&n.wbits!==t&&(n.window=null),n.wrap=r,n.wbits=t,o(e))):U}function u(e,t){var r,n;return e?(n=new s,(e.state=n).window=null,(r=h(e,t))!==N&&(e.state=null),r):U}var l,f,c=!0;function j(e){if(c){var t;for(l=new I.Buf32(512),f=new I.Buf32(32),t=0;t<144;)e.lens[t++]=8;for(;t<256;)e.lens[t++]=9;for(;t<280;)e.lens[t++]=7;for(;t<288;)e.lens[t++]=8;for(T(D,e.lens,0,288,l,0,e.work,{bits:9}),t=0;t<32;)e.lens[t++]=5;T(F,e.lens,0,32,f,0,e.work,{bits:5}),c=!1}e.lencode=l,e.lenbits=9,e.distcode=f,e.distbits=5}function Z(e,t,r,n){var i,s=e.state;return null===s.window&&(s.wsize=1<<s.wbits,s.wnext=0,s.whave=0,s.window=new I.Buf8(s.wsize)),n>=s.wsize?(I.arraySet(s.window,t,r-s.wsize,s.wsize,0),s.wnext=0,s.whave=s.wsize):(n<(i=s.wsize-s.wnext)&&(i=n),I.arraySet(s.window,t,r-n,i,s.wnext),(n-=i)?(I.arraySet(s.window,t,r-n,n,0),s.wnext=n,s.whave=s.wsize):(s.wnext+=i,s.wnext===s.wsize&&(s.wnext=0),s.whave<s.wsize&&(s.whave+=i))),0}r.inflateReset=o,r.inflateReset2=h,r.inflateResetKeep=a,r.inflateInit=function(e){return u(e,15)},r.inflateInit2=u,r.inflate=function(e,t){var r,n,i,s,a,o,h,u,l,f,c,d,p,m,_,g,b,v,y,w,k,x,S,z,C=0,E=new I.Buf8(4),A=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];if(!e||!e.state||!e.output||!e.input&&0!==e.avail_in)return U;12===(r=e.state).mode&&(r.mode=13),a=e.next_out,i=e.output,h=e.avail_out,s=e.next_in,n=e.input,o=e.avail_in,u=r.hold,l=r.bits,f=o,c=h,x=N;e:for(;;)switch(r.mode){case P:if(0===r.wrap){r.mode=13;break}for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(2&r.wrap&&35615===u){E[r.check=0]=255&u,E[1]=u>>>8&255,r.check=B(r.check,E,2,0),l=u=0,r.mode=2;break}if(r.flags=0,r.head&&(r.head.done=!1),!(1&r.wrap)||(((255&u)<<8)+(u>>8))%31){e.msg="incorrect header check",r.mode=30;break}if(8!=(15&u)){e.msg="unknown compression method",r.mode=30;break}if(l-=4,k=8+(15&(u>>>=4)),0===r.wbits)r.wbits=k;else if(k>r.wbits){e.msg="invalid window size",r.mode=30;break}r.dmax=1<<k,e.adler=r.check=1,r.mode=512&u?10:12,l=u=0;break;case 2:for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(r.flags=u,8!=(255&r.flags)){e.msg="unknown compression method",r.mode=30;break}if(57344&r.flags){e.msg="unknown header flags set",r.mode=30;break}r.head&&(r.head.text=u>>8&1),512&r.flags&&(E[0]=255&u,E[1]=u>>>8&255,r.check=B(r.check,E,2,0)),l=u=0,r.mode=3;case 3:for(;l<32;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.head&&(r.head.time=u),512&r.flags&&(E[0]=255&u,E[1]=u>>>8&255,E[2]=u>>>16&255,E[3]=u>>>24&255,r.check=B(r.check,E,4,0)),l=u=0,r.mode=4;case 4:for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.head&&(r.head.xflags=255&u,r.head.os=u>>8),512&r.flags&&(E[0]=255&u,E[1]=u>>>8&255,r.check=B(r.check,E,2,0)),l=u=0,r.mode=5;case 5:if(1024&r.flags){for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.length=u,r.head&&(r.head.extra_len=u),512&r.flags&&(E[0]=255&u,E[1]=u>>>8&255,r.check=B(r.check,E,2,0)),l=u=0}else r.head&&(r.head.extra=null);r.mode=6;case 6:if(1024&r.flags&&(o<(d=r.length)&&(d=o),d&&(r.head&&(k=r.head.extra_len-r.length,r.head.extra||(r.head.extra=new Array(r.head.extra_len)),I.arraySet(r.head.extra,n,s,d,k)),512&r.flags&&(r.check=B(r.check,n,d,s)),o-=d,s+=d,r.length-=d),r.length))break e;r.length=0,r.mode=7;case 7:if(2048&r.flags){if(0===o)break e;for(d=0;k=n[s+d++],r.head&&k&&r.length<65536&&(r.head.name+=String.fromCharCode(k)),k&&d<o;);if(512&r.flags&&(r.check=B(r.check,n,d,s)),o-=d,s+=d,k)break e}else r.head&&(r.head.name=null);r.length=0,r.mode=8;case 8:if(4096&r.flags){if(0===o)break e;for(d=0;k=n[s+d++],r.head&&k&&r.length<65536&&(r.head.comment+=String.fromCharCode(k)),k&&d<o;);if(512&r.flags&&(r.check=B(r.check,n,d,s)),o-=d,s+=d,k)break e}else r.head&&(r.head.comment=null);r.mode=9;case 9:if(512&r.flags){for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(u!==(65535&r.check)){e.msg="header crc mismatch",r.mode=30;break}l=u=0}r.head&&(r.head.hcrc=r.flags>>9&1,r.head.done=!0),e.adler=r.check=0,r.mode=12;break;case 10:for(;l<32;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}e.adler=r.check=L(u),l=u=0,r.mode=11;case 11:if(0===r.havedict)return e.next_out=a,e.avail_out=h,e.next_in=s,e.avail_in=o,r.hold=u,r.bits=l,2;e.adler=r.check=1,r.mode=12;case 12:if(5===t||6===t)break e;case 13:if(r.last){u>>>=7&l,l-=7&l,r.mode=27;break}for(;l<3;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}switch(r.last=1&u,l-=1,3&(u>>>=1)){case 0:r.mode=14;break;case 1:if(j(r),r.mode=20,6!==t)break;u>>>=2,l-=2;break e;case 2:r.mode=17;break;case 3:e.msg="invalid block type",r.mode=30}u>>>=2,l-=2;break;case 14:for(u>>>=7&l,l-=7&l;l<32;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if((65535&u)!=(u>>>16^65535)){e.msg="invalid stored block lengths",r.mode=30;break}if(r.length=65535&u,l=u=0,r.mode=15,6===t)break e;case 15:r.mode=16;case 16:if(d=r.length){if(o<d&&(d=o),h<d&&(d=h),0===d)break e;I.arraySet(i,n,s,d,a),o-=d,s+=d,h-=d,a+=d,r.length-=d;break}r.mode=12;break;case 17:for(;l<14;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(r.nlen=257+(31&u),u>>>=5,l-=5,r.ndist=1+(31&u),u>>>=5,l-=5,r.ncode=4+(15&u),u>>>=4,l-=4,286<r.nlen||30<r.ndist){e.msg="too many length or distance symbols",r.mode=30;break}r.have=0,r.mode=18;case 18:for(;r.have<r.ncode;){for(;l<3;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.lens[A[r.have++]]=7&u,u>>>=3,l-=3}for(;r.have<19;)r.lens[A[r.have++]]=0;if(r.lencode=r.lendyn,r.lenbits=7,S={bits:r.lenbits},x=T(0,r.lens,0,19,r.lencode,0,r.work,S),r.lenbits=S.bits,x){e.msg="invalid code lengths set",r.mode=30;break}r.have=0,r.mode=19;case 19:for(;r.have<r.nlen+r.ndist;){for(;g=(C=r.lencode[u&(1<<r.lenbits)-1])>>>16&255,b=65535&C,!((_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(b<16)u>>>=_,l-=_,r.lens[r.have++]=b;else{if(16===b){for(z=_+2;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(u>>>=_,l-=_,0===r.have){e.msg="invalid bit length repeat",r.mode=30;break}k=r.lens[r.have-1],d=3+(3&u),u>>>=2,l-=2}else if(17===b){for(z=_+3;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}l-=_,k=0,d=3+(7&(u>>>=_)),u>>>=3,l-=3}else{for(z=_+7;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}l-=_,k=0,d=11+(127&(u>>>=_)),u>>>=7,l-=7}if(r.have+d>r.nlen+r.ndist){e.msg="invalid bit length repeat",r.mode=30;break}for(;d--;)r.lens[r.have++]=k}}if(30===r.mode)break;if(0===r.lens[256]){e.msg="invalid code -- missing end-of-block",r.mode=30;break}if(r.lenbits=9,S={bits:r.lenbits},x=T(D,r.lens,0,r.nlen,r.lencode,0,r.work,S),r.lenbits=S.bits,x){e.msg="invalid literal/lengths set",r.mode=30;break}if(r.distbits=6,r.distcode=r.distdyn,S={bits:r.distbits},x=T(F,r.lens,r.nlen,r.ndist,r.distcode,0,r.work,S),r.distbits=S.bits,x){e.msg="invalid distances set",r.mode=30;break}if(r.mode=20,6===t)break e;case 20:r.mode=21;case 21:if(6<=o&&258<=h){e.next_out=a,e.avail_out=h,e.next_in=s,e.avail_in=o,r.hold=u,r.bits=l,R(e,c),a=e.next_out,i=e.output,h=e.avail_out,s=e.next_in,n=e.input,o=e.avail_in,u=r.hold,l=r.bits,12===r.mode&&(r.back=-1);break}for(r.back=0;g=(C=r.lencode[u&(1<<r.lenbits)-1])>>>16&255,b=65535&C,!((_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(g&&0==(240&g)){for(v=_,y=g,w=b;g=(C=r.lencode[w+((u&(1<<v+y)-1)>>v)])>>>16&255,b=65535&C,!(v+(_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}u>>>=v,l-=v,r.back+=v}if(u>>>=_,l-=_,r.back+=_,r.length=b,0===g){r.mode=26;break}if(32&g){r.back=-1,r.mode=12;break}if(64&g){e.msg="invalid literal/length code",r.mode=30;break}r.extra=15&g,r.mode=22;case 22:if(r.extra){for(z=r.extra;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.length+=u&(1<<r.extra)-1,u>>>=r.extra,l-=r.extra,r.back+=r.extra}r.was=r.length,r.mode=23;case 23:for(;g=(C=r.distcode[u&(1<<r.distbits)-1])>>>16&255,b=65535&C,!((_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(0==(240&g)){for(v=_,y=g,w=b;g=(C=r.distcode[w+((u&(1<<v+y)-1)>>v)])>>>16&255,b=65535&C,!(v+(_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}u>>>=v,l-=v,r.back+=v}if(u>>>=_,l-=_,r.back+=_,64&g){e.msg="invalid distance code",r.mode=30;break}r.offset=b,r.extra=15&g,r.mode=24;case 24:if(r.extra){for(z=r.extra;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.offset+=u&(1<<r.extra)-1,u>>>=r.extra,l-=r.extra,r.back+=r.extra}if(r.offset>r.dmax){e.msg="invalid distance too far back",r.mode=30;break}r.mode=25;case 25:if(0===h)break e;if(d=c-h,r.offset>d){if((d=r.offset-d)>r.whave&&r.sane){e.msg="invalid distance too far back",r.mode=30;break}p=d>r.wnext?(d-=r.wnext,r.wsize-d):r.wnext-d,d>r.length&&(d=r.length),m=r.window}else m=i,p=a-r.offset,d=r.length;for(h<d&&(d=h),h-=d,r.length-=d;i[a++]=m[p++],--d;);0===r.length&&(r.mode=21);break;case 26:if(0===h)break e;i[a++]=r.length,h--,r.mode=21;break;case 27:if(r.wrap){for(;l<32;){if(0===o)break e;o--,u|=n[s++]<<l,l+=8}if(c-=h,e.total_out+=c,r.total+=c,c&&(e.adler=r.check=r.flags?B(r.check,i,c,a-c):O(r.check,i,c,a-c)),c=h,(r.flags?u:L(u))!==r.check){e.msg="incorrect data check",r.mode=30;break}l=u=0}r.mode=28;case 28:if(r.wrap&&r.flags){for(;l<32;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(u!==(4294967295&r.total)){e.msg="incorrect length check",r.mode=30;break}l=u=0}r.mode=29;case 29:x=1;break e;case 30:x=-3;break e;case 31:return-4;case 32:default:return U}return e.next_out=a,e.avail_out=h,e.next_in=s,e.avail_in=o,r.hold=u,r.bits=l,(r.wsize||c!==e.avail_out&&r.mode<30&&(r.mode<27||4!==t))&&Z(e,e.output,e.next_out,c-e.avail_out)?(r.mode=31,-4):(f-=e.avail_in,c-=e.avail_out,e.total_in+=f,e.total_out+=c,r.total+=c,r.wrap&&c&&(e.adler=r.check=r.flags?B(r.check,i,c,e.next_out-c):O(r.check,i,c,e.next_out-c)),e.data_type=r.bits+(r.last?64:0)+(12===r.mode?128:0)+(20===r.mode||15===r.mode?256:0),(0==f&&0===c||4===t)&&x===N&&(x=-5),x)},r.inflateEnd=function(e){if(!e||!e.state)return U;var t=e.state;return t.window&&(t.window=null),e.state=null,N},r.inflateGetHeader=function(e,t){var r;return e&&e.state?0==(2&(r=e.state).wrap)?U:((r.head=t).done=!1,N):U},r.inflateSetDictionary=function(e,t){var r,n=t.length;return e&&e.state?0!==(r=e.state).wrap&&11!==r.mode?U:11===r.mode&&O(1,t,n,0)!==r.check?-3:Z(e,t,n,n)?(r.mode=31,-4):(r.havedict=1,N):U},r.inflateInfo="pako inflate (from Nodeca project)"},{"../utils/common":41,"./adler32":43,"./crc32":45,"./inffast":48,"./inftrees":50}],50:[function(e,t,r){"use strict";var D=e("../utils/common"),F=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258,0,0],N=[16,16,16,16,16,16,16,16,17,17,17,17,18,18,18,18,19,19,19,19,20,20,20,20,21,21,21,21,16,72,78],U=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577,0,0],P=[16,16,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,64,64];t.exports=function(e,t,r,n,i,s,a,o){var h,u,l,f,c,d,p,m,_,g=o.bits,b=0,v=0,y=0,w=0,k=0,x=0,S=0,z=0,C=0,E=0,A=null,I=0,O=new D.Buf16(16),B=new D.Buf16(16),R=null,T=0;for(b=0;b<=15;b++)O[b]=0;for(v=0;v<n;v++)O[t[r+v]]++;for(k=g,w=15;1<=w&&0===O[w];w--);if(w<k&&(k=w),0===w)return i[s++]=20971520,i[s++]=20971520,o.bits=1,0;for(y=1;y<w&&0===O[y];y++);for(k<y&&(k=y),b=z=1;b<=15;b++)if(z<<=1,(z-=O[b])<0)return-1;if(0<z&&(0===e||1!==w))return-1;for(B[1]=0,b=1;b<15;b++)B[b+1]=B[b]+O[b];for(v=0;v<n;v++)0!==t[r+v]&&(a[B[t[r+v]]++]=v);if(d=0===e?(A=R=a,19):1===e?(A=F,I-=257,R=N,T-=257,256):(A=U,R=P,-1),b=y,c=s,S=v=E=0,l=-1,f=(C=1<<(x=k))-1,1===e&&852<C||2===e&&592<C)return 1;for(;;){for(p=b-S,_=a[v]<d?(m=0,a[v]):a[v]>d?(m=R[T+a[v]],A[I+a[v]]):(m=96,0),h=1<<b-S,y=u=1<<x;i[c+(E>>S)+(u-=h)]=p<<24|m<<16|_|0,0!==u;);for(h=1<<b-1;E&h;)h>>=1;if(0!==h?(E&=h-1,E+=h):E=0,v++,0==--O[b]){if(b===w)break;b=t[r+a[v]]}if(k<b&&(E&f)!==l){for(0===S&&(S=k),c+=y,z=1<<(x=b-S);x+S<w&&!((z-=O[x+S])<=0);)x++,z<<=1;if(C+=1<<x,1===e&&852<C||2===e&&592<C)return 1;i[l=E&f]=k<<24|x<<16|c-s|0}}return 0!==E&&(i[c+E]=b-S<<24|64<<16|0),o.bits=k,0}},{"../utils/common":41}],51:[function(e,t,r){"use strict";t.exports={2:"need dictionary",1:"stream end",0:"","-1":"file error","-2":"stream error","-3":"data error","-4":"insufficient memory","-5":"buffer error","-6":"incompatible version"}},{}],52:[function(e,t,r){"use strict";var i=e("../utils/common"),o=0,h=1;function n(e){for(var t=e.length;0<=--t;)e[t]=0}var s=0,a=29,u=256,l=u+1+a,f=30,c=19,_=2*l+1,g=15,d=16,p=7,m=256,b=16,v=17,y=18,w=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],k=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13],x=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,7],S=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15],z=new Array(2*(l+2));n(z);var C=new Array(2*f);n(C);var E=new Array(512);n(E);var A=new Array(256);n(A);var I=new Array(a);n(I);var O,B,R,T=new Array(f);function D(e,t,r,n,i){this.static_tree=e,this.extra_bits=t,this.extra_base=r,this.elems=n,this.max_length=i,this.has_stree=e&&e.length}function F(e,t){this.dyn_tree=e,this.max_code=0,this.stat_desc=t}function N(e){return e<256?E[e]:E[256+(e>>>7)]}function U(e,t){e.pending_buf[e.pending++]=255&t,e.pending_buÓİ|¶‰ËkºwµçRrÂ&WÆ–6“°¦ÆWBVWVT¶W’ÒwVWVS§6–væVBÖ÷WBs° ¦gVæ7F–öâ÷Vå7F÷&vR‚’°¢&WGW&âæWr&öÖ—6R‡&W6öÇfRÓâ°¢ÆWB÷Vã°¢G'’²÷VâÒ–æFW†VDD"æ÷Vâ‡7F÷&TæÖRÂ“²Ò6F6‚²&WGW&â&W6öÇfR†çVÆÂ“²Ğ¢÷VâæöçWw&FVæVVFVBÒ‚’Óâ÷Vâç&W7VÇBæ7&VFTö&¦V7E7F÷&R‚vFFr“°¢÷VâæöæW'&÷"Ò÷Vâæöæ&Æö6¶VBÒ‚’Óâ&W6öÇfR†çVÆÂ“°¢÷Vâæöç7V66W72Ò‚’Óâ&W6öÇfR†÷Vâç&W7VÇB“°¢Ò“°§Ğ ¦gVæ7F–öâ&VE7F÷&vR†¶W’’°¢–b‚FF&6R’&WGW&â&öÖ—6Rç&W6öÇfR†ÖVÖ÷'’ævWB†¶W’’“°¢&WGW&âæWr&öÖ—6R‚‡&W6öÇfRÂ&V¦V7B’Óâ°¢6öç7B&WVW7BÒFF&6RçG&ç67F–öâ‚vFFr’æö&¦V7E7F÷&R‚vFFr’ævWB†¶W’“°¢&WVW7Bæöç7V66W72Ò‚’Óâ&W6öÇfR‡&WVW7Bç&W7VÇB“°¢&WVW7BæöæW'&÷"Ò‚’Óâ&V¦V7B‡&WVW7BæW'&÷"“°¢Ò“°§Ğ ¦gVæ7F–öâw&—FU7F÷&vR†¶W’ÂfÇVR’°¢–b‚FF&6R’°¢ÖVÖ÷'’ç6WB†¶W’ÂfÇVR“°¢&WGW&â&öÖ—6Rç&W6öÇfR‚“°¢Ğ¢&WGW&âæWr&öÖ—6R‚‡&W6öÇfRÂ&V¦V7B’Óâ°¢6öç7BG&ç67F–öâÒFF&6RçG&ç67F–öâ‚vFFrÂw&VGw&—FRr“°¢G&ç67F–öâæö&¦V7E7F÷&R‚vFFr’çWB‡fÇVRÂ¶W’“°¢G&ç67F–öâæöæ6ö×ÆWFRÒ&W6öÇfS°¢G&ç67F–öâæöæ&÷'BÒ‚’Óâ&V¦V7B‡G&ç67F–öâæW'&÷"“°¢Ò“°§Ğ ¦7–æ2gVæ7F–öâ6VæD÷W&F–öâ†÷W&F–öâ’°¢&WGW&âVÖ&VFFVE&Vv—7FW"ò6VæDVÖ&VFFVD÷W&F–öâ†÷W&F–öâ’¢6VæD6Æ÷VD÷W&F–öâ†÷W&F–öâ“°§Ğ ¦ÆWB6†&VBÒ6VVB‚“°¦ÆWBVWVRÒµÓ°¦ÆWBv÷&¶–ærÒ6VVB‚“°¦ÆWBVWVU7F÷&vRÒ&öÖ—6Rç&W6öÇfR‚“°¦ÆWBöæÆ–æRÒG'VS°¦ÆWB7–æ6–ærÒfÇ6S°¦ÆWB6†ææVÂÒçVÆÃ°¦ÆWB7F÷"Òrs°¦ÆWB7F÷&vUv&æ–ærÒrs° ¦gVæ7F–öâ&V6ö×WFR‚’°¢v÷&¶–ærÒ6ÆöæR‡6†&VB“°¢f÷"†6öç7B÷W&F–öâöbVWVR’°¢–b‚÷W&F–öâæ6öæfÆ–7Bbb6†&VBæVF—Bç6öÖR†VçG'’ÓâVçG'’æ–BÓÓÒ÷W&F–öâæ–B’’Ç”÷W&F–öâ‡v÷&¶–ærÂ÷W&F–öâ“°¢Ğ§Ğ ¦gVæ7F–öâ&VÖVÖ&W%VWVR‚’°¢6öç7B6æ6†÷BÒ6ÆöæR‡VWVR“°¢VWVU7F÷&vRÒVWVU7F÷&vRæ6F6‚‚‚’Óâ·Ò’çF†Vâ‚‚’Óâw&—FU7F÷&vR‡VWVT¶W’Â6æ6†÷B’“°¢&WGW&âVWVU7F÷&vS°§Ğ ¦gVæ7F–öâ÷W&F–öâ‡G—RÂFWF–Â’°¢&WGW&â¶–C¢Ö¶T–B‚’Â7F÷"ÂC¢—6ôæ÷r‚’ÂG—RÂââæFWF–ÇÓ°§Ğ ¦gVæ7F–öâVçVWVR†—FVÒ’°¢VWVRçW6‚†—FVÒ“°¢&V6ö×WFR‚“°¢&VÖVÖ&W%VWVR‚’çF†Vâ‡7–æ2’æ6F6‚‡&W÷'E7F÷&vTf–ÇW&R“°§Ğ ¦7–æ2gVæ7F–öâ&Vg&W6…6†&VB‚’°¢–b‚öæÆ–æRÇÂ6Æ÷VEv÷&·76R‚’’&WGW&ã°¢G'’°¢6öç7B7FFSÖVÖ&VFFVE&Vv—7FW"òv—BVÆÄVÖ&VFFVB‚’¢v—BVÆÄ6Æ÷VB‚“°¢–b‡7FFRçfW'6–öãÃ×6†&VBçfW'6–öâ’&WGW&ã°¢6†&VC×7FFS°¢&V6ö×WFR‚“°¢&Vg&W6…f–Wr†fÇ6R“°¢Ò6F6‚†W'&÷"’°¢–b†6Æ÷VEv÷&·76R‚’’&W÷'E7F÷&vTf–ÇW&R†W'&÷"“°¢Ğ§Ğ ¦7–æ2gVæ7F–öâ7–æ2‚’°¢–b‚öæÆ–æRÇÂ7–æ6–ærÇÂ6Æ÷VEv÷&·76R‚’’&WGW&ã°¢7–æ6–ærÒG'VS°¢G'’°¢f÷"†ÆWB—FVÒÒVWVRæf–æB†6æF–FFRÓâ6æF–FFRæ6öæfÆ–7B“²öæÆ–æRbb—FVÓ²—FVÒÒVWVRæf–æB†6æF–FFRÓâ6æF–FFRæ6öæfÆ–7B’’°¢6öç7B·7FFRÂ6öæfÆ–7GÒÒv—B6VæD÷W&F–öâ†—FVÒ“°¢–b‚6Æ÷VEv÷&·76R‚’’'&V³°¢–b‡7FFRçfW'6–öâãÒ6†&VBçfW'6–öâ’6†&VBÒ7FFS°¢7F÷&vUv&æ–æsÒrs°¢–b†6öæfÆ–7B’—FVÒæ6öæfÆ–7BÒ6öæfÆ–7C°¢VÇ6R°¢VWVRÒVWVRæf–ÇFW"†6æF–FFRÓâ6æF–FFRæ–BÓÒ—FVÒæ–B“°¢6†ææVÃòç÷7DÖW76vR‡7FFRçfW'6–öâ“°¢Ğ¢&V6ö×WFR‚“°¢v—B&VÖVÖ&W%VWVR‚“°¢Ğ¢v—B&Vg&W6…6†&VB‚“°¢Ò6F6‚†W'&÷"’°¢&W÷'E7F÷&vTf–ÇW&R†W'&÷"“°¢Òf–æÆÇ’°¢7–æ6–ærÒfÇ6S°¢&Vg&W6…f–Wr†fÇ6R“°¢Ğ§Ğ ¦gVæ7F–öâ6†ævTf–VÆB‡&V6÷&BÂWFFRÂf–VÆBÂfÇVRÂ÷F–öç2Ò·Ò’°¢6öç7BF&vWBÒWFFRÇÂ&V6÷&C°¢–b†WVÂ‡F&vWE¶f–VÆEÒÂfÇVR’bb÷F–öç2ç&V6÷fW'’bb÷F–öç2æf÷&6R’&WGW&ã°¢VçVWVR†÷W&F–öâ‚v6†ævRrÂ°¢&V6÷&D–C¢&V6÷&Bæ–BÂWFFT–C¢WFFSòæ–BÂf–VÆBÂfÇVRÀ¢&6S¢÷vç2†÷F–öç2Âv&6Rr’ò÷F–öç2æ&6R¢F&vWE¶f–VÆEÒÀ¢&V6÷fW'“¢÷F–öç2ç&V6÷fW'’ÇÂfÇ6P¢Ò’“°§Ğ ¦7–æ2gVæ7F–öâ&W6öÇfT6öæfÆ–7B†–BÂ6†ö–6R’°¢6öç7B—FVÒÒVWVRæf–æB†6æF–FFRÓâ6æF–FFRæ–BÓÓÒ–B“°¢–b‚—FVÓòæ6öæfÆ–7B’&WGW&ã°¢6öç7B&V6÷&BÒ&V6÷&DB‡6†&VBÂ—FVÒç&V6÷&D–B“°¢6öç7BF&vWBÒf–VÆEF&vWB‡6†&VBÂ—FVÒ“°¢–b†6†ö–6RÓÓÒvÖ–æRrbbF&vWB’&WGW&ã°¢–b†6†ö–6RÓÓÒv&÷F‚rbb‚&V6÷&BÇÂ—FVÒæf–VÆBÓÒwFW‡BrÇÂ—FVÒçfÇVR’’&WGW&ã°¢VWVRÒVWVRæf–ÇFW"†6æF–FFRÓâ6æF–FFRæ–BÓÒ–B“°¢–b†6†ö–6RÓÓÒvÖ–æRr’°¢VWVRçW6‚†÷W&F–öâ‚v6†ævRrÂ°¢&V6÷&D–C¢—FVÒç&V6÷&D–BÂWFFT–C¢—FVÒçWFFT–BÂf–VÆC¢—FVÒæf–VÆBÂfÇVS¢—FVÒçfÇVRÂ&6S¢F&vWE¶—FVÒæf–VÆEĞ¢Ò’“°¢Ğ¢–b†6†ö–6RÓÓÒv&÷F‚r’VWVRçW6‚†÷W&F–öâ‚vVæBrÂ·&V6÷&D–C¢&V6÷&Bæ–BÂWFFS¢Ö¶UWFFR†—FVÒçfÇVR—Ò’“°¢&V6ö×WFR‚“°¢&Vg&W6…f–Wr‡G'VR“°¢v—B&VÖVÖ&W%VWVR‚“°¢v—B7–æ2‚“°§Ğ ¦7–æ2gVæ7F–öâ&ö÷DVÖ&VFFVE&Vv—7FW"‚’°¢FF&6SÖv—B÷Vå7F÷&vR‚“°¢&VG“×G'VS°¢–b‚FF&6R’7F÷&vUv&æ–æsÒtFWf–6R7F÷&vRVæf–Æ&ÆRâVç7–æ6VB6†ævW2Ö’&RÆ÷7B–bF†—2vR6Æ÷6W2âs°¢7F÷#ÒwW&&âÖ67FÆR×W6W"s°¢6Æ÷VE6W76–öã×¶–C¢wW&&âÖ67FÆR×6W76–öârÇv÷&·76S¢wW&&âÖ67FÆRrÆ66W73¢rrÇ&Vg&W6ƒ¢rrÆW‡—&W3¤çVÖ&W"äÔ…õ4dUô”åDTtU'Ó°¢VWVT¶W“ÒwVWVS§W&&âÖ67FÆRs°¢VWVSÖv—B&VE7F÷&vR‡VWVT¶W’—ÇÅµÓ°¢öæÆ–æSÖæf–vF÷"æöäÆ–æRÓÖfÇ6S°¢6öç7B66†VCÖv—B&VE7F÷&vR‚w6æ6†÷C§W&&âÖ67FÆRr“°¢G'’°¢6†&VCÖv—BVÆÄVÖ&VFFVB‚“°¢7F÷&vUv&æ–æsÒrs°¢Ò6F6‚†W'&÷"’°¢–b‡fÆ–DVÖ&VFFVE7FFR†66†VB’’6†&VCÖ66†VC°¢7F÷&vUv&æ–æsÒtöffÆ–æRâ6†÷v–ærF†RÆFW7Bv÷&²&Vv—7FW"6fVBöâF†—2FWf–6Râs°¢WFFT6Æ÷VE&÷7FW"…··W6W%ö–C¦7F÷"ÆF—7Æ•öæÖS¢uW&&â67FÆRW6W"rÇ&öÆS¢vFÖ–ârÆ7F—fS§G'VWÕÒ“°¢Ğ¢&V6ö×WFR‚“°¢–b†ÖW&vU6†&VD6†Ev÷&µ6VVB‚’’v—B&VÖVÖ&W%VWVR‚“°¢w&çD6Æ÷VD66W72‚“°¢&Vg&W6…f–Wr‡G'VR“°¢–b†öæÆ–æR’fö–B7–æ2‚“°§Ğ ¦7–æ2gVæ7F–öâ&ö÷B‚’²v—B†VÖ&VFFVE&Vv—7FW"ò&ö÷DVÖ&VFFVE&Vv—7FW"‚’¢&ö÷D6Æ÷VB‚’“²Ğ ¦6öç7Bv÷&¶&öö´6öÇVÖç2Ò²t6Æ–VçBrÂuWFFRrÂu7FGW2rÂu–ææVBrÂt76–væVBFòrÂu&VÖ–æFW"BrÂu&VÖ–æFW"æ÷FRuÓ°¦6öç7B†ÖÄW66RÒfÇVRÓâ7G&–ær‡fÇVRóòrr’ç&WÆ6R‚õµÇSÕÇS…ÇS%ÇS5ÇSRÕÇSbcÃâ"uÒörÂ6†&7FW"Óâ‡°¢rbs¢rf×²rÂsÂs¢rfÇC²rÂsâs¢rfwC²rÂr"s¢rgV÷C²rÂ"r#¢rf÷3²p§Ò•¶6†&7FW%ÒÇÂrr“°¦6öç7B†ÖÄ†VFW"ÒsÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚"7FæFÆöæSÒ'–W2#óâs°¦6öç7Böff–6U&VÆF–öç2Òv‡GG¢ò÷66†VÖ2æ÷Vç†ÖÆf÷&ÖG2æ÷&rööff–6TFö7VÖVçBó#b÷&VÆF–öç6†—2s°¦6öç7B6¶vU&VÆF–öç2Òv‡GG¢ò÷66†VÖ2æ÷Vç†ÖÆf÷&ÖG2æ÷&r÷6¶vRó#b÷&VÆF–öç6†—2s°¦6öç7B6†VWDæÖW76RÒv‡GG¢ò÷66†VÖ2æ÷Vç†ÖÆf÷&ÖG2æ÷&r÷7&VG6†VWFÖÂó#böÖ–âs° ¦gVæ7F–öâv÷&¶&ööµ&÷w2‡7FFR’°¢&WGW&â·v÷&¶&öö´6öÇVÖç2Âââç7FFRç&V6÷&G2æfÆDÖ‡&V6÷&BÓâ°¢6öç7BWFFW2Ò&V6÷&BçWFFW2æf–ÇFW"†—5f—6–&ÆR“°¢&WGW&â‡WFFW2æÆVæwF‚òWFFW2¢¶çVÆÅÒ’æÖ‡WFFRÓâ°¢&V6÷&BææÖRÂWFFSòçFW‡BÇÂrrÂ&V6÷&BæFöæRòt6ö×ÆWFVBr¢uVæF–ærrÂ&V6÷&Bç–ææVBòu–W2r¢rrÀ¢&V6÷&Bæ76–væVBÂWFFSòç&VÖ–æFW#òæBÇÂrrÂWFFSòç&VÖ–æFW#òææ÷FRÇÂrp¢Ò“°¢Ò•Ó°§Ğ ¦gVæ7F–öâÖ¶Uv÷&¶&öö²‡7FFRÂ&÷w2Òv÷&¶&ööµ&÷w2‡7FFR’’°¢6öç7B¦—ÒæWr¥5¦—‚“°¢6öç7B&÷tÖ&·WÒ&÷w2æÖ‚‡&÷rÂ–æFW‚’Óâ°¢6öç7BçVÖ&W"Ò–æFW‚²°¢6öç7B6VÆÇ2Ò&÷ræÖ‚†6VÆÂÂ6öÇVÖâ’ÓâsÆ2#Ò"r²7G&–æræg&öÔ6†$6öFRƒcR²6öÇVÖâ’²çVÖ&W"²r"CÒ&–æÆ–æU7G"#ãÆ—3ãÇB†ÖÃ§76SÒ'&W6W'fR#âr²†ÖÄW66R†6VÆÂ’²sÂ÷CãÂö—3ãÂö3âr’æ¦ö–â‚rr“°¢&WGW&âsÇ&÷r#Ò"r²çVÖ&W"²r#âr²6VÆÇ2²sÂ÷&÷sâs°¢Ò’æ¦ö–â‚rr“°¢¦—æf–ÆR‚u´6öçFVçEõG—W5Òç†ÖÂrÂ†ÖÄ†VFW"²sÅG—W2†ÖÆç3Ò&‡GG¢ò÷66†VÖ2æ÷Vç†ÖÆf÷&ÖG2æ÷&r÷6¶vRó#bö6öçFVçB×G—W2#ãÄFVfVÇBW‡FVç6–öãÒ'&VÇ2"6öçFVçEG—SÒ&Æ–6F–öâ÷fæBæ÷Vç†ÖÆf÷&ÖG2×6¶vRç&VÆF–öç6†—2·†ÖÂ"óãÄFVfVÇBW‡FVç6–öãÒ'†ÖÂ"6öçFVçEG—SÒ&Æ–6F–öâ÷†ÖÂ"óãÄ÷fW'&–FR'DæÖSÒ"÷†Â÷v÷&¶&öö²ç†ÖÂ"6öçFVçEG—SÒ&Æ–6F–öâ÷fæBæ÷Vç†ÖÆf÷&ÖG2Ööff–6VFö7VÖVçBç7&VG6†VWFÖÂç6†VWBæÖ–â·†ÖÂ"óãÄ÷fW'&–FR'DæÖSÒ"÷†Â÷v÷&·6†VWG2÷6†VWCç†ÖÂ"6öçFVçEG—SÒ&Æ–6F–öâ÷fæBæ÷Vç†ÖÆf÷&ÖG2Ööff–6VFö7VÖVçBç7&VG6†VWFÖÂçv÷&·6†VWB·†ÖÂ"óãÂõG—W3âr“°¢¦—æf–ÆR‚u÷&VÇ2òç&VÇ2rÂ†ÖÄ†VFW"²sÅ&VÆF–öç6†—2†ÖÆç3Ò"r²6¶vU&VÆF–öç2²r#ãÅ&VÆF–öç6†—–CÒ'$–C"G—SÒ"r²öff–6U&VÆF–öç2²rööff–6TFö7VÖVçB"F&vWCÒ'†Â÷v÷&¶&öö²ç†ÖÂ"óãÂõ&VÆF–öç6†—3âr“°¢¦—æf–ÆR‚w†Â÷v÷&¶&öö²ç†ÖÂrÂ†ÖÄ†VFW"²sÇv÷&¶&öö²†ÖÆç3Ò"r²6†VWDæÖW76R²r"†ÖÆç3§#Ò"r²öff–6U&VÆF–öç2²r#ãÇ6†VWG3ãÇ6†VWBæÖSÒ%v÷&²&Vv—7FW""6†VWD–CÒ#"#¦–CÒ'$–C"óãÂ÷6†VWG3ãÂ÷v÷&¶&öö³âr“°¢¦—æf–ÆR‚w†Âõ÷&VÇ2÷v÷&¶&öö²ç†ÖÂç&VÇ2rÂ†ÖÄ†VFW"²sÅ&VÆF–öç6†—2†ÖÆç3Ò"r²6¶vU&VÆF–öç2²r#ãÅ&VÆF–öç6†—–CÒ'$–C"G—SÒ"r²öff–6U&VÆF–öç2²r÷v÷&·6†VWB"F&vWCÒ'v÷&·6†VWG2÷6†VWCç†ÖÂ"óãÂõ&VÆF–öç6†—3âr“°¢¦—æf–ÆR‚w†Â÷v÷&·6†VWG2÷6†VWCç†ÖÂrÂ†ÖÄ†VFW"²sÇv÷&·6†VWB†ÖÆç3Ò"r²6†VWDæÖW76R²r#ãÆ6öÇ3ãÆ6öÂÖ–ãÒ#"ÖƒÒ#"v–GFƒÒ##b"7W7FöÕv–GFƒÒ#"óãÆ6öÂÖ–ãÒ#""ÖƒÒ#""v–GFƒÒ#C’"7W7FöÕv–GFƒÒ#"óãÆ6öÂÖ–ãÒ#2"ÖƒÒ#r"v–GFƒÒ##2"7W7FöÕv–GFƒÒ#"óãÂö6öÇ3ãÇ6†VWDFFâr²&÷tÖ&·W²sÂ÷6†VWDFFãÆWFôf–ÇFW"&VcÒ$¤rr²&÷w2æÆVæwF‚²r"óãÂ÷v÷&·6†VWCâr“°¢&WGW&â¦—ævVæW&FT7–æ2‡·G—S¢v&Æö"rÂÖ–ÖUG—S¢vÆ–6F–öâ÷fæBæ÷Vç†ÖÆf÷&ÖG2Ööff–6VFö7VÖVçBç7&VG6†VWFÖÂç6†VWBrÂ6ö×&W76–öã¢tDTdÄDRwÒ“°§Ğ ¦gVæ7F–öâ'6T77b‡6÷W&6R’°¢6öç7BFW‡BÒ6÷W&6Rç&WÆ6R‚õåÇVfVfbòÂrr“°¢6öç7B†VFW"ÒFW‡Bç7Æ—B‚õÇ#õÆâòÂ•³Ó°¢6öç7B6W&F÷"Ò†VFW"æ–æ6ÇVFW2‚uÇBr’òuÇBr¢†VFW"æ–æ6ÇVFW2‚rÂr’òrÂr¢s²s°¢ÆWB&÷w2ÒµÒÂ&÷rÒµÒÂfÇVRÒrrÂV÷FVBÒfÇ6S°¢f÷"†ÆWB–æFW‚Ò²–æFW‚ÂFW‡BæÆVæwFƒ²–æFW‚³Ò’°¢6öç7B6†&7FW"ÒFW‡E¶–æFW…Ó°¢–b†6†&7FW"ÓÓÒr"r’°¢–b‡V÷FVBbbFW‡E¶–æFW‚²ÒÓÓÒr"r’°¢fÇVR³Òr"s°¢–æFW‚³Ò°¢ÒVÇ6R–b‡V÷FVBÇÂfÇVR’V÷FVBÒV÷FVC°¢VÇ6RfÇVR³Ò6†&7FW#°¢ÒVÇ6R–b‚V÷FVBbb6†&7FW"ÓÓÒ6W&F÷"’°¢&÷rçW6‚‡fÇVR“°¢fÇVRÒrs°¢ÒVÇ6R–b‚V÷FVBbb†6†&7FW"ÓÓÒuÆârÇÂ6†&7FW"ÓÓÒuÇ"r’’°¢–b†6†&7FW"ÓÓÒuÇ"rbbFW‡E¶–æFW‚²ÒÓÓÒuÆâr’–æFW‚³Ò°¢&÷w2çW6‚…²ââç&÷rÂfÇVUÒ“°¢&÷rÒµÓ°¢fÇVRÒrs°¢ÒVÇ6RfÇVR³Ò6†&7FW#°¢Ğ¢–b‡V÷FVB’F‡&÷rW'&÷"‚uF†R55b6öçF–ç2V÷FF–öâÖ&²v—F†÷WBÖF6†–ær6Æ÷6Râr“°¢–b‡fÇVRÇÂ&÷ræÆVæwF‚’&÷w2çW6‚…²ââç&÷rÂfÇVUÒ“°¢&WGW&â&÷w3°§Ğ ¦6öç7BFw2Ò†æöFRÂÆö6ÄæÖR’Óâ'&’æg&öÒ†æöFSòævWDVÆVÖVçG4'•FtæÖTå2‚r¢rÂÆö6ÄæÖR’ÇÂµÒ“°¦7–æ2gVæ7F–öâ†ÖÄf–ÆR‡¦—ÂF‚’°¢6öç7Bf–ÆRÒ¦—æf–ÆR‡F‚“°¢–b‚f–ÆR’&WGW&âçVÆÃ°¢6öç7BFö7VÖVçBÒæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær†v—Bf–ÆRæ7–æ2‚w7G&–ærr’ÂvÆ–6F–öâ÷†ÖÂr“°¢–b‡Fw2†Fö7VÖVçBÂw'6W&W'&÷"r’æÆVæwF‚’F‡&÷rW'&÷"‚uF†Rv÷&¶&öö²6öçF–ç2–çfÆ–B„ÔÂâr“°¢&WGW&âFö7VÖVçC°§Ğ ¦gVæ7F–öâ6öÇVÖäçVÖ&W"‡&VfW&Væ6R’°¢6öç7BÆWGFW'2Ò&VfW&Væ6SòæÖF6‚‚õå´Õ¥Ò²ö’“òå³ÓòçFõWW$66R‚“°¢–b‚ÆWGFW'2’&WGW&âçVÆÃ°¢&WGW&â'&’æg&öÒ†ÆWGFW'2’ç&VGV6R‚‡fÇVRÂÆWGFW"’ÓâfÇVR¢#b²ÆWGFW"æ6†$6öFTBƒ’ÒcBÂ’Ò°§Ğ ¦7–æ2gVæ7F–öâ&VEv÷&¶&öö²†f–ÆR’°¢–b†f–ÆRç6—¦Râ#’F‡&÷rW'&÷"‚t6†ö÷6RâW†6VÂ÷"55bf–ÆRVæFW"#Ô"f÷"F†—2&÷F÷G—Râr“°¢–b‚õÂâ†77gÇG7b’Bö’çFW7B†f–ÆRææÖR’’&WGW&â'6T77b†v—Bf–ÆRçFW‡B‚’“°¢–b‚õÂç†Ç7‚Bö’çFW7B†f–ÆRææÖR’’F‡&÷rW'&÷"‚t6†ö÷6Râç†Ç7‚Âæ77bÂ÷"çG7bf–ÆRâr“°¢6öç7B¦—Òv—B¥5¦—æÆöD7–æ2†v—Bf–ÆRæ'&”'VffW"‚’“°¢6öç7Bv÷&¶&öö²Òv—B†ÖÄf–ÆR‡¦—Âw†Â÷v÷&¶&öö²ç†ÖÂr“°¢6öç7B&VÆF–öç2Òv—B†ÖÄf–ÆR‡¦—Âw†Âõ÷&VÇ2÷v÷&¶&öö²ç†ÖÂç&VÇ2r“°¢6öç7BF"ÒFw2‡v÷&¶&öö²Âw6†VWBr•³Ó°¢6öç7B&VÆF–öä–BÒF#òævWDGG&–'WFTå2†öff–6U&VÆF–öç2Âv–Br’ÇÂF#òævWDGG&–'WFR‚w#¦–Br“°¢6öç7B&VÆF–öç6†—ÒFw2‡&VÆF–öç2Âu&VÆF–öç6†—r’æf–æB†—FVÒÓâ—FVÒævWDGG&–'WFR‚t–Br’ÓÓÒ&VÆF–öä–B“°¢6öç7BF&vWBÒ&VÆF–öç6†—òævWDGG&–'WFR‚uF&vWBr’ÇÂwv÷&·6†VWG2÷6†VWCç†ÖÂs°¢6öç7BF‚ÒF&vWBç7F'G5v—F‚‚ròr’òF&vWBç6Æ–6Rƒ’¢w†Âòr²F&vWBç&WÆ6R‚õåÂåÂòòÂrr“°¢6öç7B6†VWBÒv—B†ÖÄf–ÆR‡¦—ÂF‚“°¢–b‚6†VWB’F‡&÷rW'&÷"‚uF†Rf—'7Bv÷&·6†VWB6÷VÆBæ÷B&R÷VæVBâr“°¢6öç7B7G&–æw2ÒFw2†v—B†ÖÄf–ÆR‡¦—Âw†Â÷6†&VE7G&–æw2ç†ÖÂr’Âw6’r¢æÖ†—FVÒÓâFw2†—FVÒÂwBr’æÖ‡FW‡BÓâFW‡BçFW‡D6öçFVçB’æ¦ö–â‚rr’“°¢&WGW&âFw2‡6†VWBÂw&÷rr’æÖ‡&÷rÓâ°¢6öç7B6VÆÇ2ÒµÓ°¢Fw2‡&÷rÂv2r’æf÷$V6‚‚†6VÆÂÂ–æFW‚’Óâ°¢6öç7B6öÇVÖâÒ6öÇVÖäçVÖ&W"†6VÆÂævWDGG&–'WFR‚w"r’’óò–æFWƒ°¢–b†6öÇVÖââ#SR’&WGW&ã°¢6öç7BG—RÒ6VÆÂævWDGG&–'WFR‚wBr“°¢6öç7BfÇVRÒFw2†6VÆÂÂwbr•³ÓòçFW‡D6öçFVçBÇÂrs°¢6VÆÇ5¶6öÇVÖåÒÒG—RÓÓÒw2rò7G&–æw5´çVÖ&W"‡fÇVR•ÒÇÂrp¢¢G—RÓÓÒv–æÆ–æU7G"ròFw2†6VÆÂÂwBr’æÖ†—FVÒÓâ—FVÒçFW‡D6öçFVçB’æ¦ö–â‚rr¢¢fÇVS°¢Ò“°¢&WGW&â6VÆÇ3°¢Ò“°§Ğ ¦gVæ7F–öâ–×÷'FVE&VÖ–æFW"†FFRÂæ÷FR’°¢–b‚FFR’&WGW&âçVÆÃ°¢6öç7BçVÖ&W"ÒçVÖ&W"†FFR“°¢6öç7B&V6övæ—¦VBÒõåÆG³GÒÕÆG³'ÒÕÆG³'ÕEÆG³'Ó¥ÆG³'ÒBòçFW7B†FFR¢òg&öÔ–æF––çWB†FFR¢¢çVÖ&W"æ—4f–æ—FR†çVÖ&W"’bbçVÖ&W"ãÒ3bbçVÖ&W"Â ¢òæWrFFR„FFRåUD2ƒƒ“’ÂÂ3’²çVÖ&W"¢ƒcCÒ“ƒ’çFô•4õ7G&–ær‚¢¢FFS°¢–b‚çVÖ&W"æ—4f–æ—FR„FFRç'6R‡&V6övæ—¦VB’’’&WGW&âçVÆÃ°¢&WGW&â¶–C¢Ö¶T–B‚’ÂC¢æWrFFR‡&V6övæ—¦VB’çFô•4õ7G&–ær‚’Âæ÷FRÂ÷væW#¢7F÷'Ó°§Ğ ¦gVæ7F–öâ–×÷'E&V6÷&G2‡F&ÆR’°¢–b‡F&ÆRæÆVæwF‚â’F‡&÷rW'&÷"‚t–×÷'BWFòÃ&÷w2BF–ÖRâr“°¢6öç7B†VFW$–æFW‚ÒF&ÆRæf–æD–æFW‚‡&÷rÓâ&÷rç6öÖR‡fÇVRÓâæ÷&ÖÆ—¦R‡fÇVR’’“°¢–b††VFW$–æFW‚Â’F‡&÷rW'&÷"‚uF†Rv÷&·6†VWB—2V×G’âr“°¢6öç7B†VFW'2ÒF&ÆU¶†VFW$–æFW…ÒæÖ†æ÷&ÖÆ—¦R“°¢6öç7B6öÇVÖâÒ‚ââææÖW2’Óâ†VFW'2æf–æD–æFW‚‡fÇVRÓâæÖW2æ–æ6ÇVFW2‡fÇVR’“°¢6öç7B6Æ–VçD6öÇVÖâÒ6öÇVÖâ‚v6Æ–VçBrÂv6Æ–VçBæÖRrÂw'G’rÂw'G’æÖRrÂv7W7FöÖW"rÂv7W7FöÖW"æÖRr“°¢6öç7BWFFT6öÇVÖâÒ6öÇVÖâ‚wWFFRrÂwv÷&²rÂvföÆÆ÷r×WrÂvFW67&—F–öârÂw&VÖ&·2rÂwF6²r“°¢6öç7B7FGW46öÇVÖâÒ6öÇVÖâ‚w7FGW2r“°¢6öç7B–ææVD6öÇVÖâÒ6öÇVÖâ‚w–ææVBrÂw–âr“°¢6öç7B76–væVT6öÇVÖâÒ6öÇVÖâ‚v76–væVBFòrÂv76–væVRrÂw7Ffbr“°¢6öç7BFFT6öÇVÖâÒ6öÇVÖâ‚w&VÖ–æFW"BrÂw&VÖ–æFW"FFRr“°¢6öç7Bæ÷FT6öÇVÖâÒ6öÇVÖâ‚w&VÖ–æFW"æ÷FRr“°¢–b†6Æ–VçD6öÇVÖâÂÇÂWFFT6öÇVÖâÂ’F‡&÷rW'&÷"‚t–æ6ÇVFR6Æ–VçBæBWFFR†VF–æw2–âF†Rf—'7Bv÷&·6†VWBâr“°¢6öç7B6Æ–VçG2ÒæWrÖ‚“°¢ÆWBÆ7D6Æ–VçBÒrs°¢f÷"†6öç7B&÷röbF&ÆRç6Æ–6R††VFW$–æFW‚²’’°¢–b‚&÷rç6öÖR‡fÇVRÓâæ÷&ÖÆ—¦R‡fÇVR’’’6öçF–çVS°¢6öç7BæÖRÒ7G&–ær‡&÷u¶6Æ–VçD6öÇVÖåÒÇÂÆ7D6Æ–VçB’çG&–Ò‚“°¢6öç7BFW‡BÒ7G&–ær‡&÷u·WFFT6öÇVÖåÒóòrr’çG&–Ò‚“°¢–b‚æÖR’6öçF–çVS°¢Æ7D6Æ–VçBÒæÖS°¢6öç7B¶W’Òæ÷&ÖÆ—¦R†æÖR“°¢–b‚6Æ–VçG2æ†2†¶W’’’°¢6öç7B76–væVBÒV÷ÆRæf–æB‡W'6öâÓâæ÷&ÖÆ—¦R‡W'6öäæÖR‡W'6öâ’’ÓÓÒæ÷&ÖÆ—¦R‡&÷u¶76–væVT6öÇVÖåÒ’ÇÂW'6öâÓÓÒ&÷u¶76–væVT6öÇVÖåÒ’ÇÂrs°¢6öç7BVçG'’ÒÖ¶U&V6÷&B†æÖRÂµÒÂ76–væVB“°¢VçG'’æFöæRÒ²v6ö×ÆWFVBrÂv6ö×ÆWFRrÂvFöæRrÂwG'VRrÂsuÒæ–æ6ÇVFW2†æ÷&ÖÆ—¦R‡&÷u·7FGW46öÇVÖåÒ’“°¢VçG'’ç–ææVBÒ²w–W2rÂwG'VRrÂsrÂw–ææVBuÒæ–æ6ÇVFW2†æ÷&ÖÆ—¦R‡&÷u·–ææVD6öÇVÖåÒ’“°¢6Æ–VçG2ç6WB†¶W’ÂVçG'’“°¢Ğ¢6öç7BVçG'’Ò6Æ–VçG2ævWB†¶W’“°¢–b‡FW‡BbbVçG'’çWFFW2ç6öÖR‡WFFRÓâæ÷&ÖÆ—¦R‡WFFRçFW‡B’ÓÓÒæ÷&ÖÆ—¦R‡FW‡B’’’°¢6öç7B&VÖ–æFW"Ò–×÷'FVE&VÖ–æFW"…7G&–ær‡&÷u¶FFT6öÇVÖåÒóòrr’çG&–Ò‚’Â7G&–ær‡&÷u¶æ÷FT6öÇVÖåÒóòrr’çG&–Ò‚’“°¢VçG'’çWFFW2çW6‚†Ö¶UWFFR‡FW‡BÂµÒÂ&VÖ–æFW"’“°¢Ğ¢Ğ¢–b‚6Æ–VçG2ç6—¦R’F‡&÷rW'&÷"‚uF†Rv÷&·6†VWB6öçF–ç2æòv÷&²&÷w2âr“°¢&WGW&â²ââæ6Æ–VçG2çfÇVW2‚•Ó°§Ğ ¦6öç7BÖVF–¶W’Ò–BÓâvf–ÆS¢r²6Æ÷VDæÖW76R‚’²s¢r²–C°¦6öç7B&6·W66†VÖÒwv÷&²×&Vv—7FW"Ö&6·W×cs° ¦7–æ2gVæ7F–öâÖ¶T&6·W‡7FFR’°¢6öç7B¦—ÒæWr¥5¦—‚“°¢¦—æf–ÆR‚w&Vv—7FW"æ§6öârÂ¥4ôâç7G&–æv–g’‡¶f÷&ÖC¢&6·W66†VÖÂ7&VFVDC¢—6ôæ÷r‚’Â&V6÷&G3¢7FFRç&V6÷&G2ÂVF—C¢7FFRæVF—GÒÂçVÆÂÂ"’“°¢6öç7BÖVF–ÒæWrÖ‡7FFRç&V6÷&G2æfÆDÖ‡&V6÷&BÓâ&V6÷&BçWFFW2æfÆDÖ‡WFFRÓà¢WFFRæÖVF–æf–ÇFW"†f–ÆRÓâf–ÆRç6×ÆR’æÖ†f–ÆRÓâ¶f–ÆRæ–BÂf–ÆUÒ¢’’“°¢f÷"†6öç7B¶–BÂÖWFFFÒöbÖVF–’°¢6öç7B&Æö"Òv—BvWD6Æ÷VD÷&–v–æÂ†ÖWFFF“°¢–b‚&Æö"’F‡&÷rW'&÷"‚uF†R÷&–v–æÂGF6†ÖVçB—2Væf–Æ&ÆS¢r²ÖWFFFææÖR“°¢¦—æf–ÆR‚vÖVF–òr²–BÂv—B&Æö"æ'&”'VffW"‚’“°¢Ğ¢&WGW&â¦—ævVæW&FT7–æ2‡·G—S¢v&Æö"rÂÖ–ÖUG—S¢vÆ–6F–öâ÷¦—rÂ6ö×&W76–öã¢u5Dõ$RwÒ“°§Ğ ¦gVæ7F–öâ6ÆVä&6·W&V6÷&G2‡6÷W&6R’°¢–b‚'&’æ—4'&’‡6÷W&6R’ÇÂ6÷W&6RæÆVæwF‚â’F‡&÷rW'&÷"‚uF†R&6·W†2â–çfÆ–B&Vv—7FW"âr“°¢6öç7B–G2ÒæWr6WB‚“°¢6öç7B6fT–BÒfÇVRÓâ°¢–b‡G—VöbfÇVRÓÒw7G&–ærrÇÂõå³Ó–Öe×³‡ÒÕ³Ó–Öe×³GÒÕ³Ó–Öe×³GÒÕ³Ó–Öe×³GÒÕ³Ó–Öe×³'ÒBö’çFW7B‡fÇVR’’F‡&÷rW'&÷"‚uW6R&6·Wg&öÒ6öææV7FVBv÷&²&Vv—7FW"âr“°¢&WGW&âfÇVS°¢Ó°¢6öç7BVæ—VT–BÒfÇVRÓâ°¢6öç7B–BÒ6fT–B‡fÇVR“°¢–b†–G2æ†2†–B’’F‡&÷rW'&÷"‚uF†R&6·W6öçF–ç2GWÆ–6FRVçG'’–FVçF–f–W"âr“°¢–G2æFB†–B“°¢&WGW&â–C°¢Ó°¢&WGW&â6÷W&6RæÖ‡&V6÷&BÓâ°¢6öç7BæÖRÒ7G&–ær‡&V6÷&CòææÖRÇÂrr’çG&–Ò‚“°¢–b‚æÖRÇÂ'&’æ—4'&’‡&V6÷&BçWFFW2’’F‡&÷rW'&÷"‚uF†R&6·W6öçF–ç2â–çfÆ–B6Æ–VçBâr“°¢&WGW&â°¢–C¢Væ—VT–B‡&V6÷&Bæ–B’ÂæÖRÂFöæS¢&V6÷&BæFöæRÓÓÒG'VRÂ–ææVC¢&V6÷&Bç–ææVBÓÓÒG'VRÀ¢76–væVC¢V÷ÆRæ–æ6ÇVFW2‡&V6÷&Bæ76–væVB’ò&V6÷&Bæ76–væVB¢rrÀ¢WFFW3¢&V6÷&BçWFFW2æÖ‡WFFRÓâ‡°¢–C¢Væ—VT–B‡WFFRæ–B’ÂFW‡C¢7G&–ær‡WFFRçFW‡Bóòrr’À¢&VÖ–æFW#¢WFFRç&VÖ–æFW#òæBbbçVÖ&W"æ—4f–æ—FR„FFRç'6R‡WFFRç&VÖ–æFW"æB’’ò°¢–C¢6fT–B‡WFFRç&VÖ–æFW"æ–B’ÂC¢æWrFFR‡WFFRç&VÖ–æFW"æB’çFô•4õ7G&–ær‚’À¢æ÷FS¢7G&–ær‡WFFRç&VÖ–æFW"ææ÷FRÇÂrr’Â÷væW#¢V÷ÆRæ–æ6ÇVFW2‡WFFRç&VÖ–æFW"æ÷væW"’òWFFRç&VÖ–æFW"æ÷væW"¢7F÷ ¢Ò¢çVÆÂÀ¢ÖVF–¢'&’æ—4'&’‡WFFRæÖVF–’òWFFRæÖVF–æÖ†f–ÆRÓâ‡°¢–C¢6fT–B†f–ÆRæ–B’ÂæÖS¢7G&–ær†f–ÆRææÖRÇÂtGF6†ÖVçBr’ÂG—S¢7G&–ær†f–ÆRçG—RÇÂrr’À¢6×ÆS¢²v¦Æ’rÂvW7F–ÖFRuÒæ–æ6ÇVFW2†f–ÆRç6×ÆR’òf–ÆRç6×ÆR¢VæFVf–æV@¢Ò’’¢µĞ¢Ò’¢Ó°¢Ò“°§Ğ ¦7–æ2gVæ7F–öâ÷Vä&6·W†f–ÆR’°¢–b†f–ÆRç6—¦Râ#S’F‡&÷rW'&÷"‚t6†ö÷6R&6·WVæFW"#SÔ"f÷"F†—2&÷F÷G—Râr“°¢6öç7B¦—Òv—B¥5¦—æÆöD7–æ2†v—Bf–ÆRæ'&”'VffW"‚’“°¢6öç7BFW67&—F÷"Ò¦—æf–ÆR‚w&Vv—7FW"æ§6öâr“°¢–b‚FW67&—F÷"’F‡&÷rW'&÷"‚uF†—2&6†—fR†2æòv÷&²&Vv—7FW"&6·Wâr“°¢6öç7B6öçFVçG2Ò¥4ôâç'6R†v—BFW67&—F÷"æ7–æ2‚w7G&–ærr’“°¢–b†6öçFVçG2æf÷&ÖBÓÒ&6·W66†VÖ’F‡&÷rW'&÷"‚uF†—2&6·Wf÷&ÖB—2Vç7W÷'FVBâr“°¢6öç7BVF—BÒ„'&’æ—4'&’†6öçFVçG2æVF—B’ò6öçFVçG2æVF—B¢µÒ’æf–ÇFW"†VçG'’Óà¢VçG'’bbõå´Õ¦×£Ó’Õ×³ÃƒÒBòçFW7B†VçG'’æ–B’bbV÷ÆRæ–æ6ÇVFW2†VçG'’æ7F÷"’b`¢çVÖ&W"æ—4f–æ—FR„FFRç'6R†VçG'’æB’’bbG—VöbVçG'’æ7F–öâÓÓÒw7G&–ærp¢’æÖ†VçG'’Óâ‡°¢–C¢VçG'’æ–BÂC¢æWrFFR†VçG'’æB’çFô•4õ7G&–ær‚’Â7F÷#¢VçG'’æ7F÷"ÂG—S¢VçG'’çG—RÂ7F–öã¢VçG'’æ7F–öâÀ¢6Æ–VçC¢7G&–ær†VçG'’æ6Æ–VçBÇÂrr’Â&V6÷&D–C¢VçG'’ç&V6÷&D–BÂWFFT–C¢VçG'’çWFFT–BÀ¢f–VÆC¢VçG'’æf–VÆBÂ&–÷#¢VçG'’ç&–÷"ÂæW‡C¢VçG'’ææW‡@¢Ò’“°¢&WGW&â·¦—Â&V6÷&G3¢6ÆVä&6·W&V6÷&G2†6öçFVçG2ç&V6÷&G2’ÂVF—GÓ°§Ğ ¦7–æ2gVæ7F–öâ&W7F÷&TÖVF–†&6·W’°¢6öç7B&V6÷&G2Ò6ÆöæR†&6·Wç&V6÷&G2“°¢6öç7B&VÖÒæWrÖ‚“°¢f÷"†6öç7B&V6÷&Böb&V6÷&G2’f÷"†6öç7BWFFRöb&V6÷&BçWFFW2’f÷"†6öç7BÖVF–öbWFFRæÖVF–’°¢–b†ÖVF–ç6×ÆR’6öçF–çVS°¢–b‚&VÖæ†2†ÖVF–æ–B’’°¢6öç7B—FVÒÒ&6·Wç¦—æf–ÆR‚vÖVF–òr²ÖVF–æ–B“°¢–b‚—FVÒ’F‡&÷rW'&÷"‚tf–ÆR—2Ö—76–ærg&öÒF†R&6·W¢r²ÖVF–ææÖR“°¢6öç7B&WÆ6VÖVçBÒÖ¶T–B‚“°¢6öç7B÷&–v–æÃÖæWr&Æö"…¶v—B—FVÒæ7–æ2‚wV–çC†'&’r•ÒÇ·G—S¦ÖVF–çG—WÒ“°¢v—Bw&—FU7F÷&vR†ÖVF–¶W’‡&WÆ6VÖVçB’Æ÷&–v–æÂ“°¢&VÖç6WB‡&WÆ6VÖVçBÆ÷&–v–æÂç6—¦R“°¢&VÖç6WB†ÖVF–æ–BÂ&WÆ6VÖVçB“°¢Ğ¢ÖVF–æ–BÒ&VÖævWB†ÖVF–æ–B“°¢ÖVF–ç6—¦RÒ&VÖævWB†ÖVF–æ–B“°¢Ğ¢&WGW&â&V6÷&G3°§Ğ ¦6öç7BFööÄæÖW2ÒVÖ&VFFVE&Vv—7FW ¢ò·FVÓ¢uv÷&·76RrÂ7–æ3¢u7–æ2rÂ7F—f—G“¢t7F—f—G’rÂf–ÆW3¢tf–ÆW2rÂÆW'G3¢tæ÷F–f–6F–öç2wĞ¢¢·FVÓ¢uFVÒrÂ7–æ3¢u7–æ2rÂ7F—f—G“¢t7F—f—G’rÂf–ÆW3¢tf–ÆW2rÂÆW'G3¢tæ÷F–f–6F–öç2wÓ°¦ÆWB7W'&VçEFööÂÒçVÆÃ°¦ÆWB×•v÷&²ÒfÇ6S°¦ÆWB76–væÖVçE&V6÷&D–BÒçVÆÃ°¦ÆWB7FvVD–×÷'BÒçVÆÃ°¦ÆWB7FvVD&6·WÒçVÆÃ°¦ÆWBFööÇ4'W7’ÒfÇ6S°¦ÆWBFW7Dæ÷F–6RÒçVÆÃ°¦6öç7B&VDæ÷F–6U6WBÒæWr6WB„¥4ôâç'6R‡6fU6W76–öâç&VB‚w&VBÖæ÷F–6W2r’ÇÂuµÒr’“°¦6öç7BFWf–6U6†÷vâÒæWr6WB‚“°¦6öç7BF–ÖUFW‡BÒfÇVRÓâfÇVRò–ä–æF–æf÷&ÖB†æWrFFR‡fÇVR’’²r•5Br¢tæòFFRs°¦6öç7BF—7Æ•fÇVRÒfÇVRÓâG—VöbfÇVRÓÓÒvö&¦V7Bp¢ò‡fÇVSòæBòF–ÖUFW‡B‡fÇVRæB’¢tæöæRr¢¢G—VöbfÇVRÓÓÒv&ööÆVârò‡fÇVRòu–W2r¢tæòr’¢7G&–ær‡fÇVRÇÂtV×G’r“° ¦gVæ7F–öâ6VÆV7EV÷ÆR‡6VÆV7FVBÂÆÆ÷uVæ76–væVBÒfÇ6R’°¢6öç7B÷F–öç2ÒÆÆ÷uVæ76–væVBò²rrÂââçV÷ÆUÒ¢V÷ÆS°¢&WGW&â÷F–öç2æÖ‡W'6öâÓâsÆ÷F–öâfÇVSÒ"r²W66R‡W'6öâ’²r"r°¢‡W'6öâÓÓÒ6VÆV7FVBòr6VÆV7FVBr¢rr’²sâr²W66R‡W'6öâòW'6öäæÖR‡W'6öâ’¢uVæ76–væVBr’²sÂö÷F–öãâr’æ¦ö–â‚rr“°§Ğ ¦gVæ7F–öâFVÕFööÇ2‚’°¢–b†VÖ&VFFVE&Vv—7FW"’&WGW&âsÆƒ3åW&&â67FÆRv÷&·76SÂöƒ3ãÇ6Æ73Ò'6V6öæF'’#äæò6W&FRv÷&²&Vv—7FW"6–vâÖ–â—2&WV—&VBâv÷&²æBFW‡BWFFW27–æ27&÷72WfW'’FWf–6R6–væVB–âFòF†—2v÷&·76RãÂ÷âs°¢6öç7B&V6÷&BÒ&V6÷&DB‡v÷&¶–ærÂ76–væÖVçE&V6÷&D–B’ÇÂv÷&¶–ærç&V6÷&G5³Ó°¢6öç7B&÷w2Òv÷&¶–ærç&V6÷&G2æÖ†—FVÒÓâsÆ÷F–öâfÇVSÒ"r²W66R†—FVÒæ–B’²r"r°¢†—FVÒæ–BÓÓÒ&V6÷&Còæ–Bòr6VÆV7FVBr¢rr’²sâr²W66R†—FVÒææÖR’²sÂö÷F–öãâr’æ¦ö–â‚rr“°¢6öç7B6†÷6VâÒ&V6÷&Còæ76–væVBÇÂrs°¢&WGW&â°¢sÆƒ3åFVÒ66W73Âöƒ3ãÇâr²W66R‡W'6öäæÖR†7F÷"’’²sÂ÷âr²FööÄ'WGFöâ‚v6Æ÷VB×6–væ÷WBrÂu6–vâ÷WBr’À¢sÇ6Æ73Ò'6V6öæF'’#äWfW'’&öf–ÆR÷Vç2F†R6öÖÖöâ&Vv—7FW"âFÖ–âÖævW276–væÖVçG2Â&V6÷fW'’æBf–ÆRG&ç6fW'2ãÂ÷ârÀ¢sÆÆ&VÂ6Æ73Ò&6†V6²ÖÆ–æR#ãÆ–çWBG—SÒ&6†V6¶&÷‚"6Æ73Ò&×’×v÷&²"r²†×•v÷&²òr6†V6¶VBr¢rr’²så6†÷röæÇ’×’76–væVBv÷&³ÂöÆ&VÃârÀ¢—4FÖ–â‚’òsÆf÷&ÒFFÖf÷&ÓÒ&6Æ÷VBÖVç&öÂ#ãÆƒ3ä&÷fR7Ffb66W73Âöƒ3ãÆÆ&VÃäæÖSÆ–çWBæÖSÒ&Æ&VÂ"Ö†ÆVæwFƒÒ##"&WV—&VCãÂöÆ&VÃãÆÆ&VÃäVÖ–ÃÆ–çWBæÖSÒ&VÖ–Â"G—SÒ&VÖ–Â"&WV—&VCãÂöÆ&VÃãÆF—b6Æ73Ò&7F–öç2#ãÆ'WGFöâFFÖ7F–öãÒ'7V&Ö—BÖf÷&Ò"G—SÒ&'WGFöâ"6Æ73Ò'&–Ö'’#ä&÷fR66W73Âö'WGFöããÂöF—cãÂöf÷&Óâr¢rrÀ¢—4FÖ–â‚’bb&÷w2òsÆf÷&ÒFFÖf÷&ÓÒ&76–vâ#ãÆƒ3ä76–vâv÷&³Âöƒ3ãÆÆ&VÃä6Æ–VçCÇ6VÆV7BæÖSÒ'&V6÷&B#âr²&÷w2°¢sÂ÷6VÆV7CãÂöÆ&VÃãÆÆ&VÃä76–væVSÇ6VÆV7BæÖSÒ&76–væVR#âr²6VÆV7EV÷ÆR†6†÷6VâÂG'VR’°¢sÂ÷6VÆV7CãÂöÆ&VÃãÆF—b6Æ73Ò&7F–öç2#ãÆ'WGFöâG—SÒ&'WGFöâ"FFÖ7F–öãÒ'7V&Ö—BÖf÷&Ò"6Æ73Ò'&–Ö'’7W'6÷"Ö–çFW&7F–öâ#å6fR76–væÖVçCÂö'WGFöããÂöF—cãÂöf÷&Óâr¢rp¢Òæ¦ö–â‚rr“°§Ğ ¦gVæ7F–öâ7–æ5FööÇ2‚’°¢6öç7B6öæfÆ–7G2ÒVWVRæf–ÇFW"†—FVÒÓâ—FVÒæ6öæfÆ–7B“°¢6öç7BVWVVBÒVWVRæÆVæwF‚Ò6öæfÆ–7G2æÆVæwFƒ°¢6öç7B6öæfÆ–7D—FV×2Ò6öæfÆ–7G2æÖ†—FVÒÓâ°¢6öç7B6Æ–VçBÒ&V6÷&DB‡6†&VBÂ—FVÒç&V6÷&D–B“òææÖRÇÂ—FVÒç&V6÷&CòææÖRÇÂuv÷&²&V6÷&Bs°¢6öç7BfÇVW2Ò—FVÒæ6öæfÆ–7BçVæf–Æ&ÆP¢òsÇ6Æ73Ò'6V6öæF'’#âr²W66R†—FVÒæ6öæfÆ–7Bç&V6öâ’²sÂ÷âp¢¢sÇå–÷W'2+rr²W66R†F—7Æ•fÇVR†—FVÒçfÇVR’’²sÂ÷ãÇåFVÖÖFR+rr²W66R†F—7Æ•fÇVR†—FVÒæ6öæfÆ–7Bæ7W'&VçB’’²sÂ÷âs°¢6öç7B6öçG&öÇ2Ò—FVÒæ6öæfÆ–7BçVæf–Æ&ÆP¢òFööÄ'WGFöâ‚v6öæfÆ–7B×F†V—'2rÂtF—6Ö—72VWVVB6†ævRrÂ—FVÒæ–B¢¢FööÄ'WGFöâ‚v6öæfÆ–7BÖÖ–æRrÂt¶VWÖ–æRrÂ—FVÒæ–B’²FööÄ'WGFöâ‚v6öæfÆ–7B×F†V—'2rÂt¶VWFVÖÖF^(	—2rÂ—FVÒæ–B’°¢†—FVÒæf–VÆBÓÓÒwFW‡Brbb—FVÒçfÇVRòFööÄ'WGFöâ‚v6öæfÆ–7BÖ&÷F‚rÂt¶VW&÷F‚rÂ—FVÒæ–B’¢rr“°¢&WGW&âsÆÆ“ãÇ7G&öæsâr²W66R†6Æ–VçB’²sÂ÷7G&öæsâr²fÇVW2²sÆF—b6Æ73Ò&7F–öç2#âr²6öçG&öÇ2²sÂöF—cãÂöÆ“âs°¢Ò’æ¦ö–â‚rr“°¢&WGW&â°¢sÆƒ3âr²†öæÆ–æRòtöæÆ–æRÖöFRr¢töffÆ–æRÖöFRr’²sÂöƒ3ârÀ¢sÇ6Æ73Ò'6V6öæF'’#âr²VWVVB²rVWVVB+rr²6öæfÆ–7G2æÆVæwF‚²r6öæfÆ–7G3Â÷ârÀ¢sÆF—b6Æ73Ò&7F–öç2#âr²†VÖ&VFFVE&Vv—7FW ¢òFööÄ'WGFöâ‚w&WG'’×7–æ2rÂöæÆ–æRòu7–æ2æ÷rr¢u&V6öææV7BæB7–æ2r¢¢FööÄ'WGFöâ‚wFövvÆRÖöæÆ–æRrÂöæÆ–æRòtvòöffÆ–æRr¢u&V6öææV7BæB7–æ2r’°¢†öæÆ–æRbbVWVVBòFööÄ'WGFöâ‚w&WG'’×7–æ2rÂu&WG'’7–æ2r’¢rr’’²sÂöF—cârÀ¢FF&6RòsÇ6Æ73Ò'6V6öæF'’#äöffÆ–æRVF—G27–æ2&6²FòF†R6†&VB&Vv—7FW"v†VâöæÆ–æRãÂ÷âr¢rrÀ¢6öæfÆ–7G2æÆVæwF‚òsÆƒ3å&W6öÇfR6öæfÆ–7G3Âöƒ3ãÇVÂ6Æ73Ò'FööÂÖÆ—7B#âr²6öæfÆ–7D—FV×2²sÂ÷VÃâr¢rp¢Òæ¦ö–â‚rr“°§Ğ ¦gVæ7F–öâ7F—f—G•FööÇ2‚’°¢6öç7BÆörÒ†—4FÖ–â‚’òv÷&¶–æræVF—B¢v÷&¶–æræVF—Bæf–ÇFW"†VçG'’ÓâVçG'’æ7F÷"ÓÓÒ7F÷"’’ç6Æ–6R‚’ç&WfW'6R‚“°¢6öç7B—FV×2ÒÆöræÖ†VçG'’Óâ°¢6öç7B&V6÷&BÒ&V6÷&DB‡v÷&¶–ærÂVçG'’ç&V6÷&D–B“°¢6öç7BWFFRÒWFFTB‡&V6÷&BÂVçG'’çWFFT–B“°¢6öç7B6å&W7F÷&RÒ—4FÖ–â‚’bbVçG'’æf–VÆBÓÓÒwFW‡BrbbG—VöbVçG'’ç&–÷"ÓÓÒw7G&–ærrb`¢WFFRbbWFFRçFW‡BÓÒVçG'’ç&–÷#°¢&WGW&âsÆÆ“ãÇ7G&öæsâr²W66R†VçG'’æ7F–öâ’²sÂ÷7G&öæsâr²†VçG'’æ6Æ–VçBòr+rr²W66R†VçG'’æ6Æ–VçB’¢rr’°¢sÇ6Æ73Ò'6V6öæF'’#âr²W66R‡W'6öäæÖR†VçG'’æ7F÷"’’²r+rr²W66R‡F–ÖUFW‡B†VçG'’æB’’²sÂ÷âr°¢†VçG'’æf–VÆBÓÓÒwFW‡BròsÇâr²W66R†VçG'’ç&–÷"ÇÂtV×G’r’²r(i"r²W66R†VçG'’ææW‡BÇÂtV×G’r’²sÂ÷âr¢rr’°¢†6å&W7F÷&RòFööÄ'WGFöâ‚w&V6÷fW"×WFFRrÂu&W7F÷&RV&Æ–W"FW‡BrÂVçG'’æ–B’¢rr’²sÂöÆ“âs°¢Ò’æ¦ö–â‚rr“°¢&WGW&âsÆƒ3ä7F—f—G’æB&V6÷fW'“Âöƒ3âr°¢†—FV×2òsÇVÂ6Æ73Ò'FööÂÖÆ—7B#âr²—FV×2²sÂ÷VÃâr¢sÇ6Æ73Ò'6V6öæF'’#äVF—G2Â76–væÖVçG2æB6ö×ÆWF–öç2V"†W&Rv—F‚F†R&öf–ÆRæBF–ÖRãÂ÷âr’°¢†—4FÖ–â‚’bbv÷&¶–ærç&V6÷fW&–W2æÆVæwF‚òsÆƒ3ä&Vf÷&R&6·W&W7F÷&W3Âöƒ3ãÇVÂ6Æ73Ò'FööÂÖÆ—7B#âr°¢v÷&¶–ærç&V6÷fW&–W2æÖ†—FVÒÓâsÆÆ“ãÇâr²W66R‡F–ÖUFW‡B†—FVÒæB’’²r+rr²—FVÒç&V6÷&G2æÆVæwF‚°¢r6Æ–VçG3Â÷âr²FööÄ'WGFöâ‚w7FvR×&V6÷fW'’rÂu&Wf–Wr&V6÷fW'’6æ6†÷BrÂ—FVÒæ–B’²sÂöÆ“âr’æ¦ö–â‚rr’²sÂ÷VÃâr¢rr“°§Ğ ¦gVæ7F–öâf–ÆW5FööÇ2‚’°¢–b‚—4FÖ–â‚’’&WGW&âsÆƒ3äf–ÆW3Âöƒ3ãÇ6Æ73Ò'6V6öæF'’#å6–vâ–â2FÖ–âFòW6RW†6VÂ–×÷'BÂW‡÷'BæB&6·W&V6÷fW'’ãÂ÷âs°¢6öç7B6öçG&öÇ2ÒsÆF—b6Æ73Ò&7F–öç2#âr²FööÄ'WGFöâ‚v–×÷'BÖW†6VÂrÂt–×÷'BW†6VÂ÷"55br’°¢†6†E&Wf–Wròrr¢FööÄ'WGFöâ‚vW‡÷'BÖW†6VÂrÂtW‡÷'BW†6VÂr’²FööÄ'WGFöâ‚vW†6VÂ×FV×ÆFRrÂtF÷væÆöBW†6VÂFV×ÆFRr’’²sÂöF—câs°¢6öç7B–ç6W'F–öâÒ7FvVD–×÷'BòsÆƒ3å&Wf–WrW†6VÂ–×÷'CÂöƒ3ãÇâr²7FvVD–×÷'BæÆVæwF‚²r6Æ–VçG2+rr°¢7FvVD–×÷'Bç&VGV6R‚‡F÷FÂÂ—FVÒ’ÓâF÷FÂ²—FVÒçWFFW2æÆVæwF‚Â’²rWFFW3Â÷ãÇ6Æ73Ò'6V6öæF'’#å&÷w2f÷"W†—7F–ær6Æ–VçG2FBæWrWFFW2âW†—7F–ærWFFW2æBGF6†ÖVçG2&R¶WBãÂ÷ãÆF—b6Æ73Ò&7F–öç2#âr°¢FööÄ'WGFöâ‚v6öæf—&ÒÖ–×÷'BrÂt–×÷'B&÷w2r’²FööÄ'WGFöâ‚v6æ6VÂ×7FvRrÂt6æ6VÂr’²sÂöF—câr¢rs°¢6öç7B&6·W2ÒsÆƒ3ä&6·WÂöƒ3ãÇ6Æ73Ò'6V6öæF'’#âr²†6†E&Wf–Wp¢òt÷VâF†R6‡&öÖRfW'6–öâFòF÷væÆöBW†6VÂf–ÆW2ÂFV×ÆFW2æB&6·W2âp¢¢t&6·W–æ6ÇVFW2&Vv—7FW"†—7F÷'’æB÷&–v–æÂGF6†ÖVçG2âr’²sÂ÷ãÆF—b6Æ73Ò&7F–öç2#âr°¢†6†E&Wf–Wròrr¢FööÄ'WGFöâ‚vW‡÷'BÖ&6·WrÂtF÷væÆöB&6·Wr’’²FööÄ'WGFöâ‚w&W7F÷&RÖ&6·WrÂt÷Vâ&6·Wr’²sÂöF—câs°¢6öç7B&W7F÷&F–öâÒ7FvVD&6·WòsÆƒ3å&Wf–Wr&W7F÷&SÂöƒ3ãÇâr²7FvVD&6·Wç&V6÷&G2æÆVæwF‚°¢r6Æ–VçG2v–ÆÂ&RÖW&vVB–çFòF†R&Vv—7FW"â6†ævW2FòW†—7F–ærVçG&–W2&R&V6÷&FVB–â7F—f—G’ãÂ÷ãÆF—b6Æ73Ò&7F–öç2#âr°¢FööÄ'WGFöâ‚v6öæf—&Ò×&W7F÷&RrÂu&W7F÷&R&Vv—7FW"r’²FööÄ'WGFöâ‚v6æ6VÂ×7FvRrÂt6æ6VÂr’²sÂöF—câr¢rs°¢&WGW&âsÆƒ3äW†6VÃÂöƒ3âr²6öçG&öÇ2²–ç6W'F–öâ²&6·W2²&W7F÷&F–öã°§Ğ ¦gVæ7F–öâÆW'D—FV×2‚’°¢6öç7BGVRÒv÷&¶–ærç&V6÷&G2æf–ÇFW"‡&V6÷&BÓâ&V6÷&BæFöæR’æfÆDÖ‡&V6÷&BÓâ&V6÷&BçWFFW2æfÆDÖ‡WFFRÓâ°¢6öç7B&VÖ–æFW"ÒWFFRç&VÖ–æFW#°¢–b‚&VÖ–æFW"ÇÂFFRç'6R‡&VÖ–æFW"æB’âFFRææ÷r‚’ÇÀ¢&VÖ–æFW"æ÷væW"ÓÒ7F÷"’&WGW&âµÓ°¢&WGW&â·¶–C¢w&VÖ–æFW#¢r²&VÖ–æFW"æ–BÂF—FÆS¢&V6÷&BææÖR²r+rr²‡WFFRçFW‡BÇÂtGF6†ÖVçBr’À¢FWF–Ã¢&VÖ–æFW"ææ÷FRÇÂuv÷&²&VÖ–æFW"rÂC¢&VÖ–æFW"æBÂ&V6÷&D–C¢&V6÷&Bæ–GÕÓ°¢Ò’“°¢6öç7B76–væÖVçG2Òv÷&¶–æræVF—Bæf–ÇFW"†VçG'’ÓâVçG'’æf–VÆBÓÓÒv76–væVBrbbVçG'’æ7F÷"ÓÒ7F÷"bbVçG'’ææW‡BÓÓÒ7F÷"¢æÖ†VçG'’Óâ‡¶–C¢v76–væÖVçC¢r²VçG'’æ–BÂF—FÆS¢uv÷&²76–væVB+rr²VçG'’æ6Æ–VçBÂFWF–Ã¢t76–væVB'’r²W'6öäæÖR†VçG'’æ7F÷"’ÂC¢VçG'’æBÂ&V6÷&D–C¢VçG'’ç&V6÷&D–GÒ’“°¢&WGW&â²âââ‡FW7Dæ÷F–6Rò·FW7Dæ÷F–6UÒ¢µÒ’ÂââæGVRÂââæ76–væÖVçG5Òç6÷'B‚†f—'7BÂ6V6öæB’Óâ6V6öæBæBæÆö6ÆT6ö×&R†f—'7BæB’“°§Ğ ¦gVæ7F–öâÆW'G5FööÇ2‚’°¢6öç7B—FV×2ÒÆW'D—FV×2‚“°¢6öç7BVæF–ærÒ—FV×2æf–ÇFW"†—FVÒÓâ&VDæ÷F–6U6WBæ†2†—FVÒæ–B’“°¢&WGW&âsÆƒ3äæ÷F–f–6F–öç3Âöƒ3ãÇ6Æ73Ò'6V6öæF'’#å&VÖ–æFW'2æB76–væÖVçG2V"v†–ÆRF†R&÷F÷G—R—2÷VâãÂ÷ãÆF—b6Æ73Ò&7F–öç2#âr°¢FööÄ'WGFöâ‚wFW7BÖÆW'BrÂu6†÷rFW7Bæ÷F–f–6F–öâr’²†6†E&Wf–Wròrr¢FööÄ'WGFöâ‚vVæ&ÆRÖÆW'G2rÂtVæ&ÆRFWf–6Ræ÷F–f–6F–öç2r’’°¢‡VæF–æræÆVæwF‚òFööÄ'WGFöâ‚w&VBÖÆW'G2rÂtÖ&²ÆÂ&VBr’¢rr’²sÂöF—câr°¢†—FV×2æÆVæwF‚òsÇVÂ6Æ73Ò'FööÂÖÆ—7B#âr²—FV×2æÖ†—FVÒÓâsÆÆ“ãÇ7G&öæsâr²W66R†—FVÒçF—FÆR’°¢sÂ÷7G&öæsãÇâr²W66R†—FVÒæFWF–Â’²sÂ÷ãÇ6Æ73Ò'6V6öæF'’#âr°¢W66R‡F–ÖUFW‡B†—FVÒæB’’²‡&VDæ÷F–6U6WBæ†2†—FVÒæ–B’òrr¢r+rVç&VBr’²sÂ÷âr°¢†—FVÒç&V6÷&D–BòFööÄ'WGFöâ‚vÆö6FR×&V6÷&BrÂtf–æBv÷&²rÂ—FVÒç&V6÷&D–B’¢rr’²sÂöÆ“âr’æ¦ö–â‚rr’°¢sÂ÷VÃâr¢sÇ6Æ73Ò'6V6öæF'’#äæòGVR&VÖ–æFW'2÷"æWr76–væÖVçG2ãÂ÷âr“°§Ğ ¦6öç7BFööÅf–Ww2Ò·FVÓ¢FVÕFööÇ2Â7–æ3¢7–æ5FööÇ2Â7F—f—G“¢7F—f—G•FööÇ2Âf–ÆW3¢f–ÆW5FööÇ2ÂÆW'G3¢ÆW'G5FööÇ7Ó° ¦gVæ7F–öâ&VæFW%FööÇ2‚’°¢ÖVçT'WGFöâç6WDGG&–'WFR‚v&–ÖW‡æFVBrÂ7G&–ær„&ööÆVâ†7W'&VçEFööÂ’’“°¢FööÅæVÂæ†–FFVâÒ7W'&VçEFööÃ°¢–b‚7W'&VçEFööÂ’°¢FööÅæVÂæ–ææW$…DÔÂÒrs°¢&WGW&ã°¢Ğ¢6öç7BF'2Òö&¦V7BæVçG&–W2‡FööÄæÖW2’æÖ‚…¶–BÂæÖUÒ’ÓâsÆ'WGFöâ6Æ73Ò&7W'6÷"Ö–çFW&7F–öâ"G—SÒ&'WGFöâ"FF×FööÃÒ"r²–B°¢r"r²†–BÓÓÒ7W'&VçEFööÂòr&–Ö7W'&VçCÒ'vR"r¢rr’²sâr²æÖR²sÂö'WGFöãâr’æ¦ö–â‚rr“°¢FööÅæVÂæ–ææW$…DÔÂÒsÆæb6Æ73Ò'FööÇ2Öæb"&–ÖÆ&VÃÒ%&Vv—7FW"FööÇ2#âr²F'2²sÂöæcãÇ6V7F–öâ6Æ73Ò'FööÂÖ&öG’"&–ÖÆ&VÃÒ"r°¢FööÄæÖW5¶7W'&VçEFööÅÒ²r#âr²FööÅf–Ww5¶7W'&VçEFööÅÒ‚’²sÂ÷6V7F–öãâs°§Ğ ¦gVæ7F–öâWFFU6–væÇ2†ÆÆ÷tFWf–6Tæ÷F–f–6F–öâÒfÇ6R’°¢6öç7B6÷VçBÒÆW'D—FV×2‚’æf–ÇFW"†—FVÒÓâ&VDæ÷F–6U6WBæ†2†—FVÒæ–B’“°¢ÖVçT6÷VçBæ†–FFVâÒ6÷VçBæÆVæwFƒ°¢ÖVçT6÷VçBçFW‡D6öçFVçBÒ6÷VçBæÆVæwF‚ò7G&–ær†6÷VçBæÆVæwF‚’¢rs°¢6öç7B6öæfÆ–7G2ÒVWVRæf–ÇFW"†—FVÒÓâ—FVÒæ6öæfÆ–7B’æÆVæwFƒ°¢6öç7Bæ÷F–6W2Ò·7F÷&vUv&æ–ærÂöæÆ–æRòtöffÆ–æR+rr²VWVRæÆVæwF‚²rVWVVBr¢7–æ6–æròu6f–æ~(
-br¢VWVRæÆVæwF‚òVWVRæÆVæwF‚²r6†ævRr²‡VWVRæÆVæwFƒÓÓÓòrr¢w2r’²rv—F–ærFò7–æ2r¢u6fVBrÂ6öæfÆ–7G2ò6öæfÆ–7G2²r6†ævW2Fò&W6öÇfRr¢ruÒæf–ÇFW"„&ööÆVâ“°¢6öææV7F–öäæ÷FRæ†–FFVâÒæ÷F–6W2æÆVæwFƒ°¢6öææV7F–öäæ÷FRçFW‡D6öçFVçBÒæ÷F–6W2æ¦ö–â‚r+rr“°¢–b‡v–æF÷råv÷&´æG&ö–B’²7–æ4æF—fU&VÖ–æFW'2‚“²&WGW&ã²Ğ¢–b†ÆÆ÷tFWf–6Tæ÷F–f–6F–öâbbvÆö&ÅF†—2äæ÷F–f–6F–öãòçW&Ö—76–öâÓÓÒvw&çFVBr’°¢f÷"†6öç7B—FVÒöb6÷VçB’°¢–b†FWf–6U6†÷vâæ†2†—FVÒæ–B’’6öçF–çVS°¢G'’°¢æWræ÷F–f–6F–öâ†—FVÒçF—FÆRÂ¶&öG“¢—FVÒæFWF–ÂÂFs¢—FVÒæ–GÒ“°¢FWf–6U6†÷vâæFB†—FVÒæ–B“°¢Ò6F6‚°¢FWf–6U6†÷vâæFB†—FVÒæ–B“°¢Ğ¢Ğ¢Ğ§Ğ ¦gVæ7F–öâ6VÆV7EFööÂ‡FööÂ’°¢6Æ÷6TVF—B‚“°¢7W'&VçEFööÂÒFööÃ°¢&Vg&W6…f–Wr‡G'VR“°§Ğ   ¦7–æ2gVæ7F–öâ'VåFööÂ†7F–öâÂ–B’°¢–b‡FööÇ4'W7’’&WGW&ã°¢–b†7F–öâÓÓÒv6Æ÷VB×6–væ÷WBr’&WGW&â6–vä÷WD6Æ÷VB‚“°¢–b†7F–öâÓÓÒwFövvÆRÖöæÆ–æRr’°¢–b†VÖ&VFFVE&Vv—7FW"’&WGW&ã°¢6Æ÷6TVF—B‚“°¢–b†æf–vF÷"æöäÆ–æRÓÓÒfÇ6R’&WGW&â6†÷tÖW76vR‚u&V6öææV7B–÷W"FWf–6RFò7–æ2VæF–ær6†ævW2âr“°¢öæÆ–æRÒöæÆ–æS°¢6fU6W76–öâçw&—FR‚vöffÆ–æRrÂöæÆ–æRòvæòr¢w–W2r“°¢&Vg&W6…f–Wr‡G'VR“°¢–b†öæÆ–æR’v—B7–æ2‚“°¢&WGW&ã°¢Ğ¢–b†7F–öâÓÓÒw&WG'’×7–æ2r’&WGW&â7–æ2‚“°¢–b†7F–öâç7F'G5v—F‚‚v6öæfÆ–7BÒr’’&WGW&â&W6öÇfT6öæfÆ–7B†–BÂ7F–öâç6Æ–6R‚v6öæfÆ–7BÒræÆVæwF‚’“°¢–b†7F–öâÓÓÒwFW7BÖÆW'Br’°¢FW7Dæ÷F–6RÒ¶–C¢Ö¶T–B‚’ÂF—FÆS¢uv÷&²&VÖ–æFW"rÂFWF–Ã¢tFVÖò+rföÆÆ÷rWöâF†R4ä2¦Æ’W7F–ÖFRârÂC¢—6ôæ÷r‚—Ó°¢WFFU6–væÇ2‡G'VR“°¢&Vg&W6…f–Wr‡G'VR“°¢&WGW&ã°¢Ğ¢–b†7F–öâÓÓÒvVæ&ÆRÖÆW'G2r’°¢–b‡v–æF÷råv÷&´æG&ö–B’²v÷&´æG&ö–BæVæ&ÆU&VÖ–æFW'2‚“²&WGW&ã²Ğ¢–b‚vÆö&ÅF†—2äæ÷F–f–6F–öãòç&WVW7EW&Ö—76–öâ’&WGW&â6†÷tÖW76vR‚t–âÖæ÷F–f–6F–öç2&Rf–Æ&ÆR†W&Râr“°¢6öç7BW&Ö—76–öâÒv—Bæ÷F–f–6F–öâç&WVW7EW&Ö—76–öâ‚“°¢–b‡W&Ö—76–öâÓÓÒvw&çFVBr’°¢G'’°¢æWræ÷F–f–6F–öâ‚uv÷&²&Vv—7FW"rÂ¶&öG“¢tFWf–6Ræ÷F–f–6F–öç2&RVæ&ÆVBv†–ÆRF†—2&÷F÷G—R—2÷VââwÒ“°¢&WGW&â6†÷tÖW76vR‚tFWf–6RFW7Bæ÷F–f–6F–öâv26VçBâr“°¢Ò6F6‚°¢&WGW&â6†÷tÖW76vR‚uF†—2'&÷w6W"&WV—&W2â–ç7FÆÆVBf÷"FWf–6Ræ÷F–f–6F–öç2â–÷R6âW6R–âÖ&VÖ–æFW'2âr“°¢Ğ¢Ğ¢&WGW&â6†÷tÖW76vR‚t–âÖæ÷F–f–6F–öç2&Rf–Æ&ÆR†W&Râr“°¢Ğ¢–b†7F–öâÓÓÒw&VBÖÆW'G2r’°¢f÷"†6öç7B—FVÒöbÆW'D—FV×2‚’’&VDæ÷F–6U6WBæFB†—FVÒæ–B“°¢6fU6W76–öâçw&—FR‚w&VBÖæ÷F–6W2rÂ¥4ôâç7G&–æv–g’…²ââç&VDæ÷F–6U6WEÒ’“°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b†7F–öâÓÓÒvÆö6FR×&V6÷&Br’°¢6V&6‚çfÇVRÒ&V6÷&DB‡v÷&¶–ærÂ–B“òææÖRÇÂrs°¢f–ÇFW"ÒvÆÂs°¢×•v÷&²ÒfÇ6S°¢&WGW&â6VÆV7EFööÂ†çVÆÂ“°¢Ğ¢–b‚—4FÖ–â‚’’&WGW&ã°¢–b†7F–öâÓÓÒw&V6÷fW"×WFFRr’°¢6öç7BVçG'’Òv÷&¶–æræVF—Bæf–æB†—FVÒÓâ—FVÒæ–BÓÓÒ–B“°¢6öç7B&V6÷&BÒ&V6÷&DB‡v÷&¶–ærÂVçG'“òç&V6÷&D–B“°¢6öç7BWFFRÒWFFTB‡&V6÷&BÂVçG'“òçWFFT–B“°¢–b‡WFFRbbG—VöbVçG'’ç&–÷"ÓÓÒw7G&–ærr’6†ævTf–VÆB‡&V6÷&BÂWFFRÂwFW‡BrÂVçG'’ç&–÷"Â·&V6÷fW'“¢G'VWÒ“°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b†7F–öâÓÓÒw7FvR×&V6÷fW'’r’°¢6öç7B6æ6†÷BÒv÷&¶–ærç&V6÷fW&–W2æf–æB†—FVÒÓâ—FVÒæ–BÓÓÒ–B“°¢–b‚6æ6†÷B’&WGW&ã°¢7FvVD&6·WÒ·&V6÷&G3¢6æ6†÷Bç&V6÷&G7Ó°¢&WGW&â6VÆV7EFööÂ‚vf–ÆW2r“°¢Ğ¢–b†7F–öâÓÓÒv6æ6VÂ×7FvRr’°¢7FvVD&6·WÒçVÆÃ°¢7FvVD–×÷'BÒçVÆÃ°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b†7F–öâÓÓÒv–×÷'BÖW†6VÂr’&WGW&âf–ÆT6†ö÷6W"†–×÷'D–çWBÂrç†Ç7‚Âæ77bÂçG7br“°¢–b†7F–öâÓÓÒw&W7F÷&RÖ&6·Wr’&WGW&âf–ÆT6†ö÷6W"‡&W7F÷&T–çWBÂrç¦—ÆÆ–6F–öâ÷¦—r“°¢–b†7F–öâÓÓÒv6öæf—&ÒÖ–×÷'Brbb7FvVD–×÷'B’°¢VçVWVR†÷W&F–öâ‚vW†6VÂrÂ·&V6÷&G3¢7FvVD–×÷'GÒ’“°¢7FvVD–×÷'BÒçVÆÃ°¢6†÷tÖW76vR‚u&Vv—7FW"&÷w2–×÷'FVBâr“°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢FööÇ4'W7’ÒG'VS°¢G'’°¢–b†7F–öâÓÓÒvW‡÷'BÖW†6VÂr’°¢F÷væÆöB†v—BÖ¶Uv÷&¶&öö²‡v÷&¶–ær’Âuv÷&²Õ&Vv—7FW"ç†Ç7‚r“°¢ÒVÇ6R–b†7F–öâÓÓÒvW†6VÂ×FV×ÆFRr’°¢F÷væÆöB†v—BÖ¶Uv÷&¶&öö²‡v÷&¶–ærÂ·v÷&¶&öö´6öÇVÖç2Â²u6×ÆR6Æ–VçBrÂu6—FRf—6—BrÂuVæF–ærrÂrrÂu7FfbrÂrrÂruÕÒ’Âuv÷&²Õ&Vv—7FW"ÕFV×ÆFRç†Ç7‚r“°¢ÒVÇ6R–b†7F–öâÓÓÒvW‡÷'BÖ&6·Wr’°¢F÷væÆöB†v—BÖ¶T&6·W‡v÷&¶–ær’Âuv÷&²Õ&Vv—7FW"Ô&6·WÒr²Fô–æF––çWB†—6ôæ÷r‚’’ç6Æ–6RƒÂ’²rç¦—r“°¢ÒVÇ6R–b†7F–öâÓÓÒv6öæf—&Ò×&W7F÷&Rrbb7FvVD&6·W’°¢6öç7B&V6÷&G2Ò7FvVD&6·Wç¦—òv—B&W7F÷&TÖVF–‡7FvVD&6·W’¢7FvVD&6·Wç&V6÷&G3°¢6öç7BVF—BÒ7FvVD&6·WæVF—BÇÂµÓ°¢VçVWVR†÷W&F–öâ‚w&W7F÷&RrÂ·&V6÷&G2Â–×÷'FVDVF—C¢VF—GÒ’“°¢7FvVD&6·WÒçVÆÃ°¢G&gG2æ6ÆV"‚“°¢æVÂÒçVÆÃ°¢6V&6‚çfÇVRÒrs°¢f–ÇFW"ÒvÆÂs°¢×•v÷&²ÒfÇ6S°¢6†÷tÖW76vR‚u&Vv—7FW"&W7F÷&VBâF†R&Wf–÷W2&Vv—7FW"—2–â7F—f—G’âr“°¢&Vg&W6…f–Wr‡G'VR“°¢Ğ¢Òf–æÆÇ’°¢FööÇ4'W7’ÒfÇ6S°¢Ğ§Ğ ¦6öç7B&ö÷BÒFö7VÖVçBævWDVÆVÖVçD'”–B‚wv÷&²×&Vv—7FW"Ö6ö×ÆWFRr“°¦6öç7B&V6÷&G4&VÒ&ö÷BçVW'•6VÆV7F÷"‚rç&V6÷&G2r“°¦6öç7B6V&6‚Ò&ö÷BçVW'•6VÆV7F÷"‚rç6V&6‚r“°¦6öç7BFDf÷&ÒÒ&ö÷BçVW'•6VÆV7F÷"‚ræFBÖf÷&Òr“°¦6öç7BFD'WGFöâÒ&ö÷BçVW'•6VÆV7F÷"‚ræFBÖ'WGFöâr“°¦6öç7BæWuv÷&µæVÂÒ&ö÷BçVW'•6VÆV7F÷"‚rææWr×v÷&²×æVÂr“°¦6öç7BGF6†ÖVçD–çWBÒ&ö÷BçVW'•6VÆV7F÷"‚ræGF6†ÖVçBÖ–çWBr“°¦6öç7B–×÷'D–çWBÒ&ö÷BçVW'•6VÆV7F÷"‚ræ–×÷'BÖ–çWBr“°¦6öç7B&W7F÷&T–çWBÒ&ö÷BçVW'•6VÆV7F÷"‚rç&W7F÷&RÖ–çWBr“°¦6öç7BÖVçT'WGFöâÒ&ö÷BçVW'•6VÆV7F÷"‚ræÖVçRÖ'WGFöâr“°¦6öç7BÖVçT6÷VçBÒ&ö÷BçVW'•6VÆV7F÷"‚ræÖVçRÖ6÷VçBr“°¦6öç7BFööÅæVÂÒ&ö÷BçVW'•6VÆV7F÷"‚rçFööÇ2r“°¦6öç7B6öææV7F–öäæ÷FRÒ&ö÷BçVW'•6VÆV7F÷"‚ræ6öææV7F–öâÖæ÷FRr“°¦6öç7Bæ÷F–6RÒ&ö÷BçVW'•6VÆV7F÷"‚rææ÷F–6Rr“°¦6öç7B6†E&Wf–WrÒ&ö÷BæFF6WCòç7W&f6RÓÓÒv6†Bs°¦ÆWBf–ÇFW"ÒvÆÂs°¦ÆWBVF—F–ærÒçVÆÃ°¦ÆWB6fUF–ÖW"ÒçVÆÃ°¦ÆWBæVÂÒçVÆÃ°¦ÆWBf–ÆUF&vWBÒçVÆÃ°¦ÆWBVF–ô6GW&RÒçVÆÃ°¦ÆWB7F—fTÖVF–ÒçVÆÃ°¦ÆWB7v—U7F'BÒçVÆÃ°¦ÆWB&VG’ÒfÇ6S°¦ÆWB7F—fU&W72ÒçVÆÃ°¦ÆWBVæE&W75F–ÖW"ÒçVÆÃ°¦ÆWBFVfW'&VE&VæFW"ÒçVÆÃ°¦6öç7BG&gG2ÒæWrÖ‚“°¦6öç7BæWuv÷&µ&V6÷&BÒÖ¶U&V6÷&B‚rrÂµÒÂrrÂvæWr×v÷&²r“° ¦6öç7BW66RÒFW‡BÓâ7G&–ær‡FW‡Bóòrr’ç&WÆ6R‚õ²cÃâ"uÒörÂÖ&²Óâ‡°¢rbs¢rf×²rÂsÂs¢rfÇC²rÂsâs¢rfwC²rÂr"s¢rgV÷C²rÂ"r#¢rb33“²p§Ò•¶Ö&µÒ“°¦6öç7B–6öâÒ†æÖRÂfÆÆ&6²’ÓâsÆ’FFÖÇV6–FSÒ"r²æÖR²r"&–Ö†–FFVãÒ'G'VR#âr²fÆÆ&6²²sÂö“âs°¦6öç7B–6öä'WGFöâÒ†7F–öâÂÆ&VÂÂæÖRÂfÆÆ&6²Â¶–æBÒrr’Óà¢sÆ'WGFöâ6Æ73Ò&–6öâÖ'WGFöâ7W'6÷"Ö–çFW&7F–öâr²¶–æB²r"G—SÒ&'WGFöâ"FFÖ7F–öãÒ"r²7F–öâ²r"&–ÖÆ&VÃÒ"r°¢Æ&VÂ²r#âr²–6öâ†æÖRÂfÆÆ&6²’²sÂö'WGFöãâs°¦6öç7BFööÄ'WGFöâÒ†7F–öâÂÆ&VÂÂ–BÒrr’ÓâsÆ'WGFöâG—SÒ&'WGFöâ"6Æ73Ò'FööÂÖ'WGFöâ7W'6÷"Ö–çFW&7F–öâ"FFÖ7F–öãÒ"r°¢7F–öâ²r"r²†–BòrFFÖ–CÒ"r²W66R†–B’²r"r¢rr’²sâr²W66R†Æ&VÂ’²sÂö'WGFöãâs°¦6öç7B'&÷rÒsÇ7â6Æ73Ò&'&÷r"&–Ö†–FFVãÒ'G'VR#î(i#Â÷7ãâs° ¦gVæ7F–öâG&gDf÷"‡&V6÷&B’°¢–b‚G&gG2æ†2‡&V6÷&Bæ–B’’G&gG2ç6WB‡&V6÷&Bæ–BÂÖ¶UWFFR‚rr’“°¢&WGW&âG&gG2ævWB‡&V6÷&Bæ–B“°§Ğ ¦gVæ7F–öâv÷&µF&vWB†VÆVÖVçB’°¢6öç7B&V6÷&BÒ&V6÷&Df÷$–B†VÆVÖVçBæ6Æ÷6W7B‚u¶FF×&V6÷&EÒr“òæFF6WBç&V6÷&B“°¢6öç7B–BÒVÆVÖVçBæ6Æ÷6W7B‚u¶FF×WFFUÒr“òæFF6WBçWFFS°¢&WGW&â·&V6÷&BÂWFFS¢&V6÷&Bbb†–BÓÓÒvG&gBròG&gDf÷"‡&V6÷&B’¢WFFTB‡&V6÷&BÂ–B’—Ó°§Ğ ¦6öç7B&V6÷&Df÷$–BÒ–BÓâ–BÓÓÒæWuv÷&µ&V6÷&Bæ–BòæWuv÷&µ&V6÷&B¢&V6÷&DB‡v÷&¶–ærÂ–B“° ¦gVæ7F–öâ6†÷tÖW76vR‡FW‡B’°¢æ÷F–6RçFW‡D6öçFVçBÒFW‡C°¢æ÷F–6Ræ†–FFVâÒFW‡C°§Ğ ¦gVæ7F–öâ&W÷'E7F÷&vTf–ÇW&R†W'&÷"’°¢7F÷&vUv&æ–ærÒu7F÷&vRW'&÷"+rVæF–ær6†ævW2&R¶WB–âF†—26W76–öââs°¢–b†&VG’’°¢6†÷tÖW76vR†W'&÷#òæÖW76vRÇÂt'&÷w6W"7F÷&vR6÷VÆBæ÷B&R66W76VBâr“°¢WFFU6–væÇ2‚“°¢Ğ§Ğ ¦gVæ7F–öâWFFTÖ&·W‡&V6÷&BÂWFFRÂFD'&÷r’°¢6öç7B7F—fRÒVF—F–æsòç&V6÷&D–BÓÓÒ&V6÷&Bæ–BbbVF—F–ærçWFFT–BÓÓÒWFFRæ–C°¢6öç7B‡&6RÒ7F—fP¢òsÆ–çWB6Æ73Ò&VF—F÷""fÇVSÒ"r²W66R†VF—F–ærçfÇVR’²r"&–ÖÆ&VÃÒ$VF—BWFFR"VçFW&¶W–†–çCÒ&FöæR#âp¢¢sÆ'WGFöâ6Æ73Ò'‡&6R7W'6÷"Ö–çFW&7F–öâ"G—SÒ&'WGFöâ"FFÖ7F–öãÒ&VF—B#âr²W66R‡WFFRçFW‡BÇÂtGF6†ÖVçBr’²sÂö'WGFöãâs°¢&WGW&âsÇ7â6Æ73Ò'WFFR"FF×WFFSÒ"r²W66R‡WFFRæ–B’²r#ãÇ7â6Æ73Ò&6‡Væ²#âr²†FD'&÷rò'&÷r¢rr’²‡&6R°¢sÂ÷7ãâr²†7F—fRò–6öä'WGFöâ‚vGF6†ÖVçG2rÂtGF6‚ÖVF–FòWFFRrÂwW&6Æ—rÂ	ù8âr’¢rr’°¢‡WFFRæÖVF–æÆVæwF‚bb7F—fRò–6öä'WGFöâ‚vGF6†ÖVçG2rÂuf–WrGF6†ÖVçG2rÂv–ÖvW2rÂ~)j2rÂvGF6†ÖVçBr’¢rr’°¢†7F—fRÇÂWFFRç&VÖ–æFW"ò–6öä'WGFöâ‚w&VÖ–æFW"rÂu6WB&VÖ–æFW"rÂv&VÆÂrÂ~)šrrÂw&VÖ–æFW"r’¢rr’²sÂ÷7ãâs°§Ğ ¦gVæ7F–öâ6ö×÷6W$Ö&·W‡&V6÷&B’°¢6öç7BG&gBÒG&gDf÷"‡&V6÷&B“°¢&WGW&âsÆf÷&Ò6Æ73Ò&6ö×÷6R"FFÖf÷&ÓÒ&VæB"FF×WFFSÒ&G&gB#âr°¢sÆ'WGFöâG—SÒ&'WGFöâ"FFÖ7F–öãÒ'7V&Ö—BÖf÷&Ò"6Æ73Ò&'&÷r7W'6÷"Ö–çFW&7F–öâ"&–ÖÆ&VÃÒ%6fRæWrWFFR#î(i#Âö'WGFöããÆF—b6Æ73Ò&÷fÂ#âr°¢sÆ–çWB6Æ73Ò&G&gB"&–ÖÆ&VÃÒ$FBWFFRf÷"r²W66R‡&V6÷&BææÖR’²r"fÇVSÒ"r²W66R†G&gBçFW‡B’²r"VçFW&¶W–†–çCÒ&FöæR#âr°¢–6öä'WGFöâ‚vGF6†ÖVçG2rÂG&gBæÖVF–æÆVæwF‚òuf–WrG&gBGF6†ÖVçG2r¢tGF6‚ÖVF–FòæWrWFFRrÂwW&6Æ—rÂ	ù8ârÂG&gBæÖVF–æÆVæwF‚òvGF6†ÖVçBr¢rr’°¢sÂöF—câr²–6öä'WGFöâ‚wfö–6RrÂufö–6R–çWBrÂvÖ–2rÂ	øé’r’²sÂöf÷&Óâs°§Ğ ¦gVæ7F–öâGF6†ÖVçEæVÂ‡WFFR’°¢6öç7Bf–ÆRÒWFFRæÖVF–·æVÂæ–æFW…Ó°¢6öç7B÷6—F–öâÒf–ÆRòsÆF—b6Æ73Ò'æVÂÖ†VF–ær#ãÇ7G&öæsâr²W66R†f–ÆRææÖR’²sÂ÷7G&öæsâr°¢sÇ7â6Æ73Ò'6V6öæF'’ÖVF–×÷6—F–öâ#âr²‡æVÂæ–æFW‚²’²ròr²WFFRæÖVF–æÆVæwF‚²sÂ÷7ããÂöF—câr¢rs°¢6öç7B&Wf–WrÒf–ÆRòsÆF—b6Æ73Ò&f–ÆR×&Wf–Wrr²‡æVÂç¦ööÒòr¦ööÖVBr¢rr’²r"&–ÖÆ&VÃÒ$GF6†ÖVçB&Wf–Wr#ãÂöF—câr¢rs°¢6öç7Bæf–vF–öâÒWFFRæÖVF–æÆVæwF‚âòFööÄ'WGFöâ‚w&Wf–÷W2ÖÖVF–rÂu&Wf–÷W2r’²FööÄ'WGFöâ‚væW‡BÖÖVF–rÂtæW‡Br’¢rs°¢6öç7B¦ööÒÒf–ÆRbb6fTÖVF–¶–æB†f–ÆR’ÓÓÒv–ÖvRròFööÄ'WGFöâ‚w¦ööÒrÂæVÂç¦ööÒòtf—B–ÖvRr¢u¦ööÒ–ÖvRr’¢rs°¢6öç7B÷WGWBÒf–ÆRbb6†E&Wf–WròFööÄ'WGFöâ‚vF÷væÆöBÖÖVF–rÂtF÷væÆöB÷&–v–æÂr’²FööÄ'WGFöâ‚v÷VâÖÖVF–rÂt÷VâW‡FW&æÆÇ’r’°¢FööÄ'WGFöâ‚w6†&RÖÖVF–rÂu6†&Rf–ÆRr’¢rs°¢6öç7B6GW&RÒ6†E&Wf–WròsÇ6Æ73Ò'6V6öæF'’#åW6RF†R6‡&öÖRfW'6–öâf÷"&V6÷&F–ærÂ6†&–æræB÷&–v–æÂÖf–ÆRF÷væÆöG2ãÂ÷âr ¢FööÄ'WGFöâ‚wF¶R×†÷FòrÂt6ÖW&r’²FööÄ'WGFöâ‚v6GW&R×f–FVòrÂu&V6÷&Bf–FVòr’°¢FööÄ'WGFöâ‚v6GW&RÖVF–òrÂVF–ô6GW&Ròtf–æ—6‚VF–ò&V6÷&F–ærr¢u&V6÷&BVF–òr“°¢&WGW&âsÆF—b6Æ73Ò'æVÂÖ†VF–ær#ãÇ7G&öæsäGF6†ÖVçG3Â÷7G&öæsâr²–6öä'WGFöâ‚v6Æ÷6R×æVÂrÂt6Æ÷6RæVÂrÂw‚rÂ|9rr’°¢sÂöF—câr²÷6—F–öâ²&Wf–Wr²†f–ÆRòsÆF—b6Æ73Ò&7F–öç2#âr²æf–vF–öâ²¦ööÒ²÷WGWB²sÂöF—câr¢rr’°¢sÆF—b6Æ73Ò&7F–öç2#âr²FööÄ'WGFöâ‚v6†ö÷6RÖf–ÆW2rÂt6†ö÷6Rf–ÆW2r’²6GW&R²sÂöF—câs°§Ğ ¦gVæ7F–öâ&VÖ–æFW%æVÂ‡WFFR’°¢6öç7B&VÖ–æFW"ÒWFFRç&VÖ–æFW#°¢&WGW&âsÆf÷&ÒFFÖf÷&ÓÒ'&VÖ–æFW"#ãÆF—b6Æ73Ò'æVÂÖ†VF–ær#ãÇ7G&öæså6WB&VÖ–æFW#Â÷7G&öæsâr°¢–6öä'WGFöâ‚v6Æ÷6R×æVÂrÂt6Æ÷6RæVÂrÂw‚rÂ|9rr’²sÂöF—cãÇ6Æ73Ò'6V6öæF'’#âr²W66R‡WFFRçFW‡BÇÂtGF6†ÖVçBr’°¢sÂ÷ãÆÆ&VÃäFFRæBF–ÖR„•5B“Æ–çWBæÖSÒ'v†Vâ"G—SÒ&FFWF–ÖRÖÆö6Â"fÇVSÒ"r°¢W66R‡Fô–æF––çWB‡&VÖ–æFW#òæB’’²r"&WV—&VCãÂöÆ&VÃãÆÆ&VÃå&VÖ–æFW"æ÷FR†÷F–öæÂ“Æ–çWBæÖSÒ&æ÷FR"fÇVSÒ"r°¢W66R‡&VÖ–æFW#òææ÷FR’²r#ãÂöÆ&VÃãÆF—b6Æ73Ò&7F–öç2#ãÆ'WGFöâ6Æ73Ò'&–Ö'’7W'6÷"Ö–çFW&7F–öâ"G—SÒ&'WGFöâ"FFÖ7F–öãÒ'7V&Ö—BÖf÷&Ò#å6fR&VÖ–æFW#Âö'WGFöãâr°¢‡&VÖ–æFW"òFööÄ'WGFöâ‚w&VÖ÷fR×&VÖ–æFW"rÂu&VÖ÷fR&VÖ–æFW"r’¢rr’²sÂöF—cãÂöf÷&Óâs°§Ğ ¦6öç7Bfö–6TÖöFW2Ò°¢vVâÔ”âs¢¶Æ&VÃ¢tVævÆ—6‚rÂÆæwVvS¢vVâÔ”ârÂFVÖó¢u6VæBF†R4ä2¦Æ’W7F–ÖFRFòF†R6Æ–VçBwÒÀ¢v†’Ô”âs¢¶Æ&VÃ¢t†–æF’rÂÆæwVvS¢v†’Ô”ârÂFVÖó¢~
-I^
-K"
-K
-Kî
-H~
-Iò
-J®
-K
-I^
-Kî
-Jâ
-Kn
-X
-K
-X"
-K
-X¾
-I~
-KâwÒÀ¢Ö—†VC¢¶Æ&VÃ¢t†–ævÆ—6‚rÂÆæwVvS¢v†’Ô”ârÂFVÖó¢t4ä2¦Æ’
-I^
-KâW7F–ÖFR
-Hn
-IÂ
-JŞ
-X~
-IÎ
-J
-Kâ
-K
-X‚wĞ§Ó°¦ÆWBfö–6TÖöFRÒ÷vç2‡fö–6TÖöFW2Â6fU6W76–öâç&VB‚wfö–6Rr’’ò6fU6W76–öâç&VB‚wfö–6Rr’¢vÖ—†VBs°¦ÆWBfö–6T6GW&RÒçVÆÃ° ¦gVæ7F–öâfö–6UæVÂ‚’°¢&WGW&âsÆF—b6Æ73Ò'æVÂÖ†VF–ær#ãÇ7G&öæsåfö–6R–çWCÂ÷7G&öæsâr°¢–6öä'WGFöâ‚v6Æ÷6R×æVÂrÂt6Æ÷6RæVÂrÂw‚rÂ|9rr’²sÂöF—cãÆÆ&VÃäF–7FF–öâÆæwVvSÇ6VÆV7B6Æ73Ò'fö–6RÖÆæwVvR#âr°¢ö&¦V7BæVçG&–W2‡fö–6TÖöFW2’æÖ‚…¶¶W’ÂÖöFUÒ’ÓâsÆ÷F–öâfÇVSÒ"r²¶W’²r"r²†¶W’ÓÓÒfö–6TÖöFRòr6VÆV7FVBr¢rr’°¢sâr²ÖöFRæÆ&VÂ²sÂö÷F–öãâr’æ¦ö–â‚rr’²sÂ÷6VÆV7CãÂöÆ&VÃãÆF—b6Æ73Ò&7F–öç2#âr°¢†6†E&Wf–Wròrr¢FööÄ'WGFöâ‚w7F'B×fö–6RrÂfö–6T6GW&Ròu7F÷Æ—7FVæ–ærr¢u7F'BÆ—7FVæ–ærr’’°¢FööÄ'WGFöâ‚vFVÖò×fö–6RrÂuG'’6×ÆRF–7FF–öâr’²sÂöF—cãÇ6Æ73Ò'6V6öæF'’"&öÆSÒ'7FGW2#âr°¢W66R‡æVÂçfö–6U7FGW2ÇÂ†6†E&Wf–Wp¢òuW6R–÷W"¶W–&ö&N(	—2Ö–7&÷†öæR÷"÷VâF†R6‡&öÖRfW'6–öâf÷"Æ—fRF–7FF–öââp¢¢u&V6÷&BWFòc6V6öæG2â÷Vä’v–ÆÂ6öçfW'B–÷W"7VV6‚–çFòFW‡Bâr’’²sÂ÷âs°§Ğ ¦gVæ7F–öâæVÄÖ&·W‡&V6÷&B’°¢–b‡æVÃòç&V6÷&D–BÓÒ&V6÷&Bæ–B’&WGW&ârs°¢6öç7BWFFRÒæVÂçWFFT–BÓÓÒvG&gBròG&gDf÷"‡&V6÷&B’¢WFFTB‡&V6÷&BÂæVÂçWFFT–B“°¢–b‚WFFR’&WGW&ârs°¢6öç7B6öçFVçBÒæVÂæÖöFRÓÓÒvÖVF–ròGF6†ÖVçEæVÂ‡WFFR’¢æVÂæÖöFRÓÓÒw&VÖ–æFW"rò&VÖ–æFW%æVÂ‡WFFR’¢fö–6UæVÂ‚“°¢&WGW&âsÇ6V7F–öâ6Æ73Ò'æVÂ&V6÷&B×æVÂ"FF×WFFSÒ"r²W66R‡æVÂçWFFT–B’²r#âr²6öçFVçB²sÂ÷6V7F–öãâs°§Ğ ¦gVæ7F–öâ&÷tÖ&·W‡&V6÷&B’°¢6öç7BæÖRÒW66R‡&V6÷&BææÖR“°¢6öç7BWFFW2Ò&V6÷&BçWFFW2æf–ÇFW"‡WFFRÓâ—5f—6–&ÆR‡WFFR’ÇÂ†VF—F–æsòçWFFT–BÓÓÒWFFRæ–BbbVF—F–ærç&V6÷&D–BÓÓÒ&V6÷&Bæ–B’“°¢&WGW&âsÆ'F–6ÆR6Æ73Ò'&V6÷&Br²‡&V6÷&BæFöæRòr6ö×ÆWFVBr¢rr’²r"FF×&V6÷&CÒ"r²W66R‡&V6÷&Bæ–B’²r#âr°¢sÆF—b6Æ73Ò&6Æ–VçB#ãÆÆ&VÃãÆ–çWBG—SÒ&6†V6¶&÷‚"&–ÖÆ&VÃÒ"r²‡&V6÷&BæFöæRòu&V÷Vâr¢t6ö×ÆWFRr’²æÖR²r"r°¢‡&V6÷&BæFöæRòr6†V6¶VBr¢rr’²sãÂöÆ&VÃãÆ'WGFöâG—SÒ&'WGFöâ"6Æ73Ò'‡&6R7W'6÷"Ö–çFW&7F–öâ"FFÖ7F–öãÒ'–â"&–ÖÆ&VÃÒ"r°¢‡&V6÷&Bç–ææVBòuVç–âr¢u–âr’²æÖR²r"&–×&W76VCÒ"r²&V6÷&Bç–ææVB²r#âr°¢æÖR²‡&V6÷&Bç–ææVBò–6öâ‚w–ârÂ	ù8Âr’¢rr’²sÂö'WGFöãâr°¢‡&V6÷&Bæ76–væVBòsÇ7â6Æ73Ò&76–væÖVçB#âr²W66R‡W'6öäæÖR‡&V6÷&Bæ76–væVB’’²sÂ÷7ãâr¢rr’°¢sÂöF—cãÆF—b6Æ73Ò'WFFW2#âr²WFFW2æÖ‚‡WFFRÂ–æFW‚’ÓâWFFTÖ&·W‡&V6÷&BÂWFFRÂ–æFW‚â’’æ¦ö–â‚rr’°¢‡&V6÷&BæFöæRòrr¢6ö×÷6W$Ö&·W‡&V6÷&B’’²sÂöF—câr²æVÄÖ&·W‡&V6÷&B’²sÂö'F–6ÆSâs°§Ğ ¦gVæ7F–öâ&Vg&W6…f–Wr†gVÆÂÒG'VR’°¢–b‚&VG’’&WGW&ã°¢–b†7F—fU&W72ÓÒçVÆÂ’°¢FVfW'&VE&VæFW"Ò&ööÆVâ†FVfW'&VE&VæFW"ÇÂgVÆÂ“°¢&WGW&ã°¢Ğ¢gVÆÂÒ&ööÆVâ†FVfW'&VE&VæFW"ÇÂgVÆÂ“°¢FVfW'&VE&VæFW"ÒçVÆÃ°¢WFFU6–væÇ2‚“°¢æWuv÷&µæVÂæ–ææW$…DÔÂÒFDf÷&Òæ†–FFVâòrr¢æVÄÖ&·W†æWuv÷&µ&V6÷&B“°¢6öç7B7F—fRÒFö7VÖVçBæ7F—fTVÆVÖVçC°¢6öç7BÆ—fTf–ÆRÒ²ud”DTòrÂtTD”òrÂt”e$ÔRuÒæ–æ6ÇVFW2†7F—fSòçFtæÖR“°¢6öç7B&W6W'fU&÷w2ÒgVÆÂbb†VF—F–ærÇÂ&V6÷&G4&VçVW'•6VÆV7F÷"‚ræf–ÆR×&Wf–Wrr’ÇÀ¢&V6÷&G4&Væ6öçF–ç2†7F—fR’bb†7F—fRæÖF6†W2‚v–çWBÂ6VÆV7Br’ÇÂÆ—fTf–ÆR’“°¢6öç7B&W6W'fUFööÇ2ÒgVÆÂbbFööÅæVÂæ6öçF–ç2†7F—fR’bb7F—fRæÖF6†W2‚v–çWBÂ6VÆV7Br“°¢–b‚&W6W'fUFööÇ2’&VæFW%FööÇ2‚“°¢–b‡&W6W'fU&÷w2’&WGW&ã°¢6öç7B7V&¦V7BÒv÷&¶–ærç&V6÷&G2æf–ÇFW"‡&V6÷&BÓâ×•v÷&²ÇÂ&V6÷&Bæ76–væVBÓÓÒ7F÷"“°¢6öç7B6ö×ÆWFVBÒ7V&¦V7Bæf–ÇFW"‡&V6÷&BÓâ&V6÷&BæFöæR’æÆVæwFƒ°¢6öç7B6÷VçG2Ò¶ÆÃ¢7V&¦V7BæÆVæwF‚ÂVæF–æs¢7V&¦V7BæÆVæwF‚Ò6ö×ÆWFVBÂ6ö×ÆWFVGÓ°¢&ö÷BçVW'•6VÆV7F÷$ÆÂ‚u¶FFÖf–ÇFW%Òr’æf÷$V6‚†'WGFöâÓâ°¢6öç7B¶W’Ò'WGFöâæFF6WBæf–ÇFW#°¢'WGFöâçVW'•6VÆV7F÷"‚w7G&öærr’çFW‡D6öçFVçBÒ6÷VçG5¶¶W•Ó°¢'WGFöâç6WDGG&–'WFR‚v&–×&W76VBrÂ7G&–ær†¶W’ÓÓÒf–ÇFW"’“°¢Ò“°¢6öç7BFW&ÒÒæ÷&ÖÆ—¦R‡6V&6‚çfÇVR“°¢6öç7Bf—6–&ÆRÒ7V&¦V7Bæf–ÇFW"‡&V6÷&BÓâ°¢–b‚†f–ÇFW"ÓÓÒvÆÂrÇÂ&V6÷&BæFöæRÓÓÒ†f–ÇFW"ÓÓÒv6ö×ÆWFVBr’’’&WGW&âfÇ6S°¢&WGW&â·&V6÷&BææÖRÂ&V6÷&Bæ76–væVBÂââç&V6÷&BçWFFW2æf–ÇFW"†—5f—6–&ÆR’æfÆDÖ‡WFFRÓâ°¢WFFRçFW‡BÂââçWFFRæÖVF–æÖ†—FVÒÓâ—FVÒææÖR¢Ò•Òç6öÖR‡fÇVRÓâæ÷&ÖÆ—¦R‡fÇVR’æ–æ6ÇVFW2‡FW&Ò’“°¢Ò’ç6÷'B‚†f—'7BÂ6V6öæB’Óâ&V6÷&D÷&FW"†f—'7B’Ò&V6÷&D÷&FW"‡6V6öæB’“° ¢&V6÷&G4&Væ–ææW$…DÔÂÒf—6–&ÆRæÆVæwF‚òf—6–&ÆRæÖ‡&÷tÖ&·W’æ¦ö–â‚rr’¢sÇ6Æ73Ò&V×G’"&öÆSÒ'7FGW2#äæòÖF6†–ærv÷&²ãÂ÷âs°¢–b‡G—VöbÇV6–FRÓÒwVæFVf–æVBr’ÇV6–FRæ7&VFT–6öç3òâ‡¶GG'3¢·v–GFƒ¢bÂ†V–v‡C¢g×Ò“°¢fö–BÆöE&Wf–Wr‚’æ6F6‚†W'&÷"Óâ6†÷tÖW76vR†W'&÷"æÖW76vR’“°§Ğ ¦gVæ7F–öâW'6—7DVF—B†f–æ—6‚ÒfÇ6R’°¢6ÆV%F–ÖV÷WB‡6fUF–ÖW"“°¢–b‚VF—F–ær’&WGW&ã°¢6öç7B·&V6÷&D–BÂWFFT–BÂfÇVRÂ&6WÒÒVF—F–æs°¢6öç7BFW‡BÒfÇVRçG&–Ò‚“°¢–b‚FW‡Bbbf–æ—6‚’&WGW&ã°¢6öç7B&V6÷&BÒ&V6÷&DB‡v÷&¶–ærÂ&V6÷&D–B“°¢6öç7BWFFRÒWFFTB‡&V6÷&BÂWFFT–B“°¢–b†f–æ—6‚’VF—F–ærÒçVÆÃ°¢VÇ6RVF—F–æræ&6RÒFW‡C°¢–b‡WFFRbbWVÂ†&6RÂFW‡B’’6†ævTf–VÆB‡&V6÷&BÂWFFRÂwFW‡BrÂFW‡BÂ¶&6RÂf÷&6S¢G'VWÒ“°§Ğ ¦gVæ7F–öâ6Æ÷6TVF—B‚’°¢W'6—7DVF—B‡G'VR“°§Ğ ¦gVæ7F–öâ÷VäVF—F÷"‡&V6÷&BÂWFFR’°¢6Æ÷6TVF—B‚“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢VF—F–ærÒ·&V6÷&D–C¢&V6÷&Bæ–BÂWFFT–C¢WFFRæ–BÂ&6S¢WFFRçFW‡BÂfÇVS¢WFFRçFW‡GÓ°¢&Vg&W6…f–Wr‡G'VR“°¢6öç7B–çWBÒ&V6÷&G4&VçVW'•6VÆV7F÷"‚ræVF—F÷"r“°¢–çWCòæfö7W2‚“°¢–çWCòç6WE6VÆV7F–öå&ævR†–çWBçfÇVRæÆVæwF‚Â–çWBçfÇVRæÆVæwF‚“°§Ğ ¦gVæ7F–öâ6Æ÷6U&V6÷&EæVÂ‚’°¢–b‡fö–6T6GW&Sòç&V6÷&FW"ç7FFRÓÓÒw&V6÷&F–ærr’fö–6T6GW&Rç&V6÷&FW"ç7F÷‚“°¢–b†VF–ô6GW&Sòç&V6÷&FW"ç7FFRÓÓÒw&V6÷&F–ærr’VF–ô6GW&Rç&V6÷&FW"ç7F÷‚“°¢æVÂÒçVÆÃ°§Ğ ¦gVæ7F–öâ÷Vå&V6÷&EæVÂ†ÖöFRÂ&V6÷&BÂWFFR’°¢–b‚†VF—F–æsòç&V6÷&D–BÓÓÒ&V6÷&Bæ–BbbVF—F–ærçWFFT–BÓÓÒWFFRæ–B’’6Æ÷6TVF—B‚“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢6öç7BWFFT–BÒG&gG2ævWB‡&V6÷&Bæ–B“òæ–BÓÓÒWFFRæ–BòvG&gBr¢WFFRæ–C°¢æVÂÒ¶ÖöFRÂ&V6÷&D–C¢&V6÷&Bæ–BÂWFFT–BÂ–æFWƒ¢Â¦ööÓ¢fÇ6RÂfö–6U7FGW3¢rwÓ°¢&Vg&W6…f–Wr‡G'VR“°§Ğ ¦gVæ7F–öâf–ÆT6†ö÷6W"†–çWBÂ66WG2Â6GW&RÒrr’°¢–çWBçfÇVRÒrs°¢–çWBæ66WBÒ66WG3°¢–b†6GW&R’–çWBç6WDGG&–'WFR‚v6GW&RrÂ6GW&R“°¢VÇ6R–çWBç&VÖ÷fTGG&–'WFR‚v6GW&Rr“°¢–çWBæ6Æ–6²‚“°§Ğ ¦gVæ7F–öâf–ÆU7V2‡&V6÷&BÂWFFR’°¢&WGW&â·&V6÷&D–C¢&V6÷&Bæ–BÂWFFT–C¢WFFRæ–GÓ°§Ğ ¦7–æ2gVæ7F–öâFDf–ÆW2‡F&vWBÂf–ÆW2’°¢–b‚f–ÆW2æÆVæwF‚’&WGW&ã°¢6öç7BFF—F–öç2ÒµÓ°¢f÷"†6öç7Bf–ÆRöbf–ÆW2’°¢6öç7B–BÒÖ¶T–B‚“°¢v—Bw&—FU7F÷&vR†ÖVF–¶W’†–B’Âf–ÆR“°¢FF—F–öç2çW6‚‡¶–BÂæÖS¢f–ÆRææÖRÂG—S¢f–ÆRçG—RÂ6—¦S¢f–ÆRç6—¦WÒ“°¢Ğ¢6öç7B&V6÷&BÒ&V6÷&Df÷$–B‡F&vWBç&V6÷&D–B“°¢–b‚&V6÷&B’&WGW&ã°¢6öç7BG&gBÒG&gG2ævWB‡&V6÷&Bæ–B“°¢6öç7B—4G&gBÒG&gCòæ–BÓÓÒF&vWBçWFFT–C°¢6öç7BWFFRÒ—4G&gBòG&gB¢WFFTB‡&V6÷&BÂF&vWBçWFFT–B“°¢–b‚WFFR’&WGW&ã°¢6öç7Bf—'7BÒWFFRæÖVF–æÆVæwFƒ°¢–b†—4G&gB’WFFRæÖVF–çW6‚‚ââæFF—F–öç2“°¢VÇ6RVçVWVR†÷W&F–öâ‚vÖVF–rÂ·&V6÷&D–C¢&V6÷&Bæ–BÂWFFT–C¢WFFRæ–BÂf–ÆW3¢FF—F–öç7Ò’“°¢æVÂÒ¶ÖöFS¢vÖVF–rÂ&V6÷&D–C¢&V6÷&Bæ–BÂWFFT–C¢—4G&gBòvG&gBr¢WFFRæ–BÂ–æFWƒ¢f—'7BÂ¦ööÓ¢fÇ6WÓ°¢&Vg&W6…f–Wr‡G'VR“°§Ğ ¦gVæ7F–öâ6fTÖVF–¶–æB†f–ÆR’°¢–b†f–ÆRç6×ÆRÓÓÒv¦Æ’rÇÂõæ–ÖvUÂò‡æwÆ§VwÇvV'Æv–gÆf–gÆ&×Æ†V–7Æ†V–gÇF–fb’Bö’çFW7B†f–ÆRçG—R’ÇÀ¢õÂâ‡æwÆ§SöwÇvV'Æv–gÆf–gÆ&×Æ†V–7Æ†V–gÇF–fcò’Bö’çFW7B†f–ÆRææÖR’’&WGW&âv–ÖvRs°¢–b†f–ÆRç6×ÆRÓÓÒvW7F–ÖFRrÇÂf–ÆRçG—RÓÓÒvÆ–6F–öâ÷FbrÇÂõÂçFbBö’çFW7B†f–ÆRææÖR’’&WGW&âwFbs°¢–b†f–ÆRçG—Rç7F'G5v—F‚‚wf–FVòòr’ÇÂõÂâ†×GÇvV&×ÆÖ÷gÆÓGgÃ6w’Bö’çFW7B†f–ÆRææÖR’’&WGW&âwf–FVòs°¢–b†f–ÆRçG—Rç7F'G5v—F‚‚vVF–òòr’ÇÂõÂâ†×7ÇvgÆÓFÆ7ÆövwÆ÷W7Æ×"’Bö’çFW7B†f–ÆRææÖR’’&WGW&âvVF–òs°¢&WGW&âvFö7VÖVçBs°§Ğ ¦7–æ2gVæ7F–öâ÷&–v–æÄ&Æö"†f–ÆR’²&WGW&âvWD6Æ÷VD÷&–v–æÂ†f–ÆR“²Ğ ¦gVæ7F–öâ&VÆV6U&Wf–Wr‚’°¢–b†7F—fTÖVF–òçW&Â’U$Âç&Wfö¶Tö&¦V7EU$Â†7F—fTÖVF–çW&Â“°¢7F—fTÖVF–ÒçVÆÃ°§Ğ ¦7–æ2gVæ7F–öâÆöE&Wf–Wr‚’°¢6öç7B&Wf–WrÒ&ö÷BçVW'•6VÆV7F÷"‚ræf–ÆR×&Wf–Wrr“°¢–b‚&Wf–WrÇÂæVÃòæÖöFRÓÒvÖVF–r’°¢&VÆV6U&Wf–Wr‚“°¢&WGW&ã°¢Ğ¢6öç7B&V6÷&BÒ&V6÷&Df÷$–B‡æVÂç&V6÷&D–B“°¢6öç7BWFFRÒæVÂçWFFT–BÓÓÒvG&gBròG&gDf÷"‡&V6÷&B’¢WFFTB‡&V6÷&BÂæVÂçWFFT–B“°¢6öç7Bf–ÆRÒWFFSòæÖVF–·æVÂæ–æFW…Ó°¢–b‚f–ÆR’&WGW&ã°¢6öç7B&Æö"Ò7F—fTÖVF–òæ–BÓÓÒf–ÆRæ–Bò7F—fTÖVF–æ&Æö"¢v—B÷&–v–æÄ&Æö"†f–ÆR“°¢–b‚&Wf–Wræ—46öææV7FVB’&WGW&ã°¢–b‚&Æö"’°¢&Wf–WrçFW‡D6öçFVçBÒuF†R÷&–v–æÂf–ÆR—2Væf–Æ&ÆR–âF†—2'&÷w6W"âs°¢&WGW&ã°¢Ğ¢–b†7F—fTÖVF–òæ–BÓÒf–ÆRæ–B’°¢&VÆV6U&Wf–Wr‚“°¢7F—fTÖVF–Ò¶–C¢f–ÆRæ–BÂ&Æö"ÂW&Ã¢çVÆÇÓ°¢Ğ¢6öç7B¶–æBÒ6fTÖVF–¶–æB†f–ÆR“°¢–b†¶–æBÓÓÒv–ÖvRr’°¢G'’°¢6öç7B–ÖvRÒv—B7&VFT–ÖvT&—FÖ†&Æö"“°¢–b‚&Wf–Wræ—46öææV7FVB’&WGW&â–ÖvRæ6Æ÷6R‚“°¢6öç7B6çf2ÒFö7VÖVçBæ7&VFTVÆVÖVçB‚v6çf2r“°¢6öç7B&F–òÒÖF‚æÖ–âƒÂ#ƒòÖF‚æÖ‚†–ÖvRçv–GF‚Â–ÖvRæ†V–v‡B’“°¢6çf2çv–GF‚ÒÖF‚æÖ‚ƒÂÖF‚ç&÷VæB†–ÖvRçv–GF‚¢&F–ò’“°¢6çf2æ†V–v‡BÒÖF‚æÖ‚ƒÂÖF‚ç&÷VæB†–ÖvRæ†V–v‡B¢&F–ò’“°¢6çf2ç6WDGG&–'WFR‚w&öÆRrÂv–Örr“°¢6çf2ç6WDGG&–'WFR‚v&–ÖÆ&VÂrÂf–ÆRææÖR“°¢6çf2ævWD6öçFW‡B‚s&Br’æG&t–ÖvR†–ÖvRÂÂÂ6çf2çv–GF‚Â6çf2æ†V–v‡B“°¢–ÖvRæ6Æ÷6R‚“°¢&Wf–WræVæB†6çf2“°¢Ò6F6‚°¢–b‚&Wf–Wræ—46öææV7FVB’&WGW&ã°¢6öç7B–ÖvRÒFö7VÖVçBæ7&VFTVÆVÖVçB‚v–Örr“°¢–ÖvRæÇBÒf–ÆRææÖS°¢–b‚7F—fTÖVF–çW&Â’7F—fTÖVF–çW&ÂÒU$Âæ7&VFTö&¦V7EU$Â†&Æö"“°¢–ÖvRç7&2Ò7F—fTÖVF–çW&Ã°¢–ÖvRæFDWfVçDÆ—7FVæW"‚vW'&÷"rÂ‚’Óâ°¢&Wf–WrçFW‡D6öçFVçBÒ6†E&Wf–Wròt÷VâF†R6‡&öÖRfW'6–öâFòf–WrF†—2–ÖvRâr¢uW6R÷VâW‡FW&æÆÇ’Fòf–WrF†—2–ÖvRâs°¢ÒÂ¶öæ6S¢G'VWÒ“°¢&Wf–WræVæB†–ÖvR“°¢Ğ¢ÒVÇ6R–b†6†E&Wf–Wrbbf–ÆRç6×ÆRÓÓÒvW7F–ÖFRr’°¢&Wf–Wræ–ææW$…DÔÂÒsÇãÇ7G&öæsä4ä2¦Æ’W7F–ÖFSÂ÷7G&öæsâ+r6×ÆR6Æ–VçCÂ÷ãÇVÃãÆÆ“ä4ä2Ö7WBFV6÷&F—fRæVÃÂöÆ“âr°¢sÆÆ“äÕ2—Rg&ÖSÂöÆ“ãÆÆ“å6—FRÖV7W&VÖVçBæB–ç7FÆÆF–öãÂöÆ“ãÂ÷VÃãÇ6Æ73Ò'6V6öæF'’#å6×ÆRDb7VÖÖ'“Â÷âs°¢ÒVÇ6R–b†6†E&Wf–Wrbb¶–æBÓÓÒwFbr’°¢&Wf–WrçFW‡D6öçFVçBÒt÷VâF†R6‡&öÖRfW'6–öâFòf–WrF†—2f–ÆRâs°¢ÒVÇ6R–b†¶–æBÓÓÒvFö7VÖVçBr’°¢&Wf–WrçFW‡D6öçFVçBÒ6†E&Wf–Wròt÷VâF†R6‡&öÖRfW'6–öâFòf–WrF†—2f–ÆR–â6ö×F–&ÆRâr ¢uW6R÷VâW‡FW&æÆÇ’÷"6†&Rf–ÆRFòf–Wr–â6ö×F–&ÆRâs°¢ÒVÇ6R°¢ÆWB6÷W&6RÒ&Æö#°¢–b†¶–æBÓÓÒwFbr’°¢6öç7B†VFW"Òv—B&Æö"ç6Æ–6RƒÂ#B’çFW‡B‚“°¢–b‚&Wf–Wræ—46öææV7FVB’&WGW&ã°¢–b‚†VFW"æ–æ6ÇVFW2‚rUDbÒr’’°¢&Wf–WrçFW‡D6öçFVçBÒuF†—2f–ÆRFöW2æ÷B†fR&VF&ÆRDb†VFW"âs°¢&WGW&ã°¢Ğ¢6÷W&6RÒ&Æö"ç6Æ–6RƒÂ&Æö"ç6—¦RÂvÆ–6F–öâ÷Fbr“°¢Ğ¢–b‚7F—fTÖVF–çW&Â’7F—fTÖVF–çW&ÂÒU$Âæ7&VFTö&¦V7EU$Â‡6÷W&6R“°¢6öç7BÖVF–ÒFö7VÖVçBæ7&VFTVÆVÖVçB†¶–æBÓÓÒwFbròv–g&ÖRr¢¶–æB“°¢–b†¶–æBÓÓÒwFbr’°¢–b‡v–æF÷råv÷&´æG&ö–B’²&Wf–WrçFW‡D6öçFVçCÒuF÷VâW‡FW&æÆÇ’Fò&Wf–WrF†RDbâs·&WGW&ã²Ğ¢ÖVF–çF—FÆRÒf–ÆRææÖS°¢ÒVÇ6R°¢ÖVF–æ6öçG&öÇ2ÒG'VS°¢ÖVF–ç&VÆöBÒvÖWFFFs°¢–b†¶–æBÓÓÒwf–FVòr’ÖVF–çÆ—4–æÆ–æRÒG'VS°¢Ğ¢ÖVF–ç7&2Ò7F—fTÖVF–çW&Ã°¢&Wf–WræVæB†ÖVF–“°¢–b†¶–æBÓÓÒwFbr’°¢6öç7Bæ÷FRÒFö7VÖVçBæ7&VFTVÆVÖVçB‚wr“°¢æ÷FRæ6Æ74æÖRÒw6V6öæF'’s°¢æ÷FRçFW‡D6öçFVçBÒt–bF†RDb7F—2&Ææ²ÂW6R÷VâW‡FW&æÆÇ’âs°¢&Wf–WræVæB†æ÷FR“°¢Ğ¢Ğ§Ğ ¦gVæ7F–öâF÷væÆöB†&Æö"ÂæÖR’°¢–b‡v–æF÷råv÷&´æG&ö–B’&WGW&âæF—fTf–ÆR†&Æö"ÆæÖRÂw6fRr“°¢&WGW&âW6Tf–ÆTÆ–æ²†&Æö"ÂæÖRÂfÇ6R“°§Ğ ¦gVæ7F–öâW6Tf–ÆTÆ–æ²†&Æö"ÂæÖRÂ÷Vâ’°¢6öç7BW&ÂÒU$Âæ7&VFTö&¦V7EU$Â†&Æö"“°¢6öç7BÆ–æ²ÒFö7VÖVçBæ7&VFTVÆVÖVçB‚vr“°¢Æ–æ²æ‡&VbÒW&Ã°¢–b†÷Vâ’°¢Æ–æ²çF&vWBÒuö&Ææ²s°¢Æ–æ²ç&VÂÒvæö÷VæW"æ÷&VfW'&W"s°¢ÒVÇ6RÆ–æ²æF÷væÆöBÒæÖS°¢&ö÷BæVæB†Æ–æ²“°¢Æ–æ²æ6Æ–6²‚“°¢Æ–æ²ç&VÖ÷fR‚“°¢6WEF–ÖV÷WB‚‚’ÓâU$Âç&Wfö¶Tö&¦V7EU$Â‡W&Â’Âc“°§Ğ ¦7–æ2gVæ7F–öâf–ÆT7F–öâ†7F–öâÂWFFR’°¢6öç7Bf–ÆRÒWFFRæÖVF–·æVÂæ–æFW…Ó°¢–b‚f–ÆR’&WGW&ã°¢6öç7B&Æö"Ò7F—fTÖVF–òæ–BÓÓÒf–ÆRæ–Bò7F—fTÖVF–æ&Æö"¢v—B÷&–v–æÄ&Æö"†f–ÆR“°¢–b‚&Æö"’&WGW&â6†÷tÖW76vR‚uF†R÷&–v–æÂf–ÆR—2Væf–Æ&ÆRâr“°¢–b†7F–öâÓÓÒvF÷væÆöBÖÖVF–r’&WGW&âF÷væÆöB†&Æö"Âf–ÆRææÖR“°¢–b‡v–æF÷råv÷&´æG&ö–B’&WGW&âæF—fTf–ÆR†&Æö"Æf–ÆRææÖRÆ7F–öãÓÓÒw6†&RÖÖVF–sòw6†&Rs¢‡6fTÖVF–¶–æB†f–ÆR“ÓÓÒwFbsòwFbs¢v÷Vâr’“°¢6öç7BFFÒ¶f–ÆW3¢¶æWrf–ÆR…¶&Æö%ÒÂf–ÆRææÖRÂ·G—S¢f–ÆRçG—RÇÂ&Æö"çG—WÒ•×Ó°¢–b†æf–vF÷"æ6å6†&Sòâ†FF’’°¢G'’°¢v—Bæf–vF÷"ç6†&R†FF“°¢&WGW&ã°¢Ò6F6‚†W'&÷"’°¢–b†W'&÷"ææÖRÓÓÒt&÷'DW'&÷"r’&WGW&ã°¢Ğ¢Ğ¢–b†7F–öâÓÓÒv÷VâÖÖVF–rbb6fTÖVF–¶–æB†f–ÆR’ÓÒvFö7VÖVçBrb`¢õâ†–ÖvUÂò‡æwÆ§VwÇvV'Æv–gÆf–gÆ&×—Çf–FVõÂõµÇrâÕÒ·ÆVF–õÂõµÇrâÕÒ·ÆÆ–6F–öåÂ÷Fb’Bö’çFW7B†&Æö"çG—R’’°¢&WGW&âW6Tf–ÆTÆ–æ²†&Æö"Âf–ÆRææÖRÂG'VR“°¢Ğ¢F÷væÆöB†&Æö"Âf–ÆRææÖR“°¢6†÷tÖW76vR‚t÷VâF†RF÷væÆöFVBf–ÆR–ââöâ–÷W"FWf–6Râr“°§Ğ ¦gVæ7F–öâ6†–gDÖVF–†F—&V7F–öâ’°¢6öç7B&V6÷&EæVÂÒ&ö÷BçVW'•6VÆV7F÷"‚rç&V6÷&B×æVÂr“°¢6öç7B·WFFWÒÒ&V6÷&EæVÂòv÷&µF&vWB‡&V6÷&EæVÂ’¢·Ó°¢–b‚WFFRÇÂWFFRæÖVF–æÆVæwF‚Â"’&WGW&ã°¢æVÂæ–æFW‚Ò‡æVÂæ–æFW‚²WFFRæÖVF–æÆVæwF‚²F—&V7F–öâ’RWFFRæÖVF–æÆVæwFƒ°¢æVÂç¦ööÒÒfÇ6S°¢&Vg&W6…f–Wr‡G'VR“°§Ğ ¦7–æ2gVæ7F–öâFövvÆTVF–ò‡F&vWB’°¢–b†VF–ô6GW&R’°¢VF–ô6GW&Rç&V6÷&FW"ç7F÷‚“°¢&WGW&ã°¢Ğ¢–b‚æf–vF÷"æÖVF–FWf–6W3òævWEW6W$ÖVF–ÇÂG—VöbÖVF–&V6÷&FW"ÓÓÒwVæFVf–æVBr’°¢6†÷tÖW76vR‚u–÷R6âGF6‚âVF–òf–ÆRv—F‚6†ö÷6Rf–ÆW2âr“°¢&WGW&ã°¢Ğ¢ÆWB7G&VÓ°¢G'’°¢7G&VÒÒv—Bæf–vF÷"æÖVF–FWf–6W2ævWEW6W$ÖVF–‡¶VF–ó¢G'VWÒ“°¢6öç7B&V6÷&FW"ÒæWrÖVF–&V6÷&FW"‡7G&VÒ“°¢6öç7B6‡Væ·2ÒµÓ°¢VF–ô6GW&RÒ·&V6÷&FW"ÂF&vWGÓ°¢&V6÷&FW"æöæFFf–Æ&ÆRÒWfVçBÓâ²–b†WfVçBæFFç6—¦R’6‡Væ·2çW6‚†WfVçBæFF“²Ó°¢&V6÷&FW"æöç7F÷Ò‚’Óâ°¢7G&VÒævWEG&6·2‚’æf÷$V6‚‡G&6²ÓâG&6²ç7F÷‚’“°¢VF–ô6GW&RÒçVÆÃ°¢6öç7BG—RÒ&V6÷&FW"æÖ–ÖUG—RÇÂvVF–ò÷vV&Òs°¢6öç7BW‡FVç6–öâÒG—Ræ–æ6ÇVFW2‚v×Br’òvÓFr¢G—Ræ–æ6ÇVFW2‚vövrr’òvövrr¢wvV&Òs°¢–b†6‡Væ·2æÆVæwF‚’fö–BFDf–ÆW2‡F&vWBÂ¶æWrf–ÆR†6‡Væ·2Âufö–6Ræ÷FRâr²W‡FVç6–öâÂ·G—WÒ•Ò’æ6F6‚††æFÆTW'&÷"“°¢VÇ6R&Vg&W6…f–Wr‡G'VR“°¢Ó°¢&V6÷&FW"ç7F'B‚“°¢&Vg&W6…f–Wr‡G'VR“°¢Ò6F6‚°¢7G&VÓòævWEG&6·2‚’æf÷$V6‚‡G&6²ÓâG&6²ç7F÷‚’“°¢VF–ô6GW&RÒçVÆÃ°¢6†÷tÖW76vR‚tÖ–7&÷†öæR66W72—2Væf–Æ&ÆRâ6†ö÷6RâVF–òf–ÆRFòGF6‚—Bâr“°¢Ğ§Ğ ¦gVæ7F–öâf–ÆÅfö–6R‡FW‡BÂF&vWB’°¢6öç7B&V6÷&BÒ&V6÷&Df÷$–B‡F&vWBç&V6÷&D–B“°¢–b‚&V6÷&BÇÂ&V6÷&BæFöæR’&WGW&ã°¢6öç7BG&gBÒG&gDf÷"‡&V6÷&B“°¢G&gBçFW‡BÒ¶G&gBçFW‡BçG&–Ò‚’ÂFW‡BçG&–Ò‚•Òæf–ÇFW"„&ööÆVâ’æ¦ö–â‚rr“°¢6†÷tÖW76vR‚tF–7FF–öâFFVBFòF†RWFFR&÷‚â&Wf–Wr—B&Vf÷&R6f–ærâr“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢&Vg&W6…f–Wr‡G'VR“°¢–b‡&V6÷&BÓÓÒæWuv÷&µ&V6÷&B’°¢FDf÷&ÒæVÆVÖVçG2çWFFRçfÇVRÒG&gBçFW‡C°¢FDf÷&ÒæVÆVÖVçG2çWFFRæfö7W2‚“°¢ÒVÇ6R&V6÷&G4&VçVW'•6VÆV7F÷"‚u¶FF×&V6÷&CÒ"r²&V6÷&Bæ–B²r%ÒæG&gBr“òæfö7W2‚“°§Ğ ¦7–æ2gVæ7F–öâ7F'Efö–6R‚’°¢–b‡fö–6T6GW&R’°¢–b‡fö–6T6GW&Rç&V6÷&FW"ç7FFRÓÓÒw&V6÷&F–ærr’fö–6T6GW&Rç&V6÷&FW"ç7F÷‚“°¢&WGW&ã°¢Ğ¢–b‚æf–vF÷"æÖVF–FWf–6W3òævWEW6W$ÖVF–ÇÂG—VöbÖVF–&V6÷&FW"ÓÓÒwVæFVf–æVBr’°¢æVÂçfö–6U7FGW2ÒtÖ–7&÷†öæR&V6÷&F–ær—2Væf–Æ&ÆR–âF†—2'&÷w6W"âs°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢6öç7B7F—fUæVÂÒæVÃ°¢ÆWB7G&VÓ°¢G'’°¢7G&VÒÒv—Bæf–vF÷"æÖVF–FWf–6W2ævWEW6W$ÖVF–‡¶VF–ó¢G'VWÒ“°¢6öç7B&V6÷&FW"ÒæWrÖVF–&V6÷&FW"‡7G&VÒ“°¢6öç7B6‡Væ·2ÒµÓ°¢6öç7BF–ÖW"Ò6WEF–ÖV÷WB‚‚’Óâ°¢–b‡&V6÷&FW"ç7FFRÓÓÒw&V6÷&F–ærr’&V6÷&FW"ç7F÷‚“°¢ÒÂc“°¢fö–6T6GW&RÒ·&V6÷&FW"Â7G&VÒÂF–ÖW'Ó°¢&V6÷&FW"æöæFFf–Æ&ÆRÒWfVçBÓâ²–b†WfVçBæFFç6—¦R’6‡Væ·2çW6‚†WfVçBæFF“²Ó°¢&V6÷&FW"æöç7F÷Ò7–æ2‚’Óâ°¢6ÆV%F–ÖV÷WB‡F–ÖW"“°¢7G&VÒævWEG&6·2‚’æf÷$V6‚‡G&6²ÓâG&6²ç7F÷‚’“°¢fö–6T6GW&RÒçVÆÃ°¢–b‡æVÂÓÒ7F—fUæVÂ’&WGW&ã°¢–b‚6‡Væ·2æÆVæwF‚’°¢æVÂçfö–6U7FGW2ÒtæòVF–òv2&V6÷&FVBâÆV6RG'’v–ââs°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢æVÂçfö–6U7FGW2ÒuG&ç67&–&–æ~(
-bs°¢&Vg&W6…f–Wr‡G'VR“°¢G'’°¢6öç7BG—RÒ&V6÷&FW"æÖ–ÖUG—RÇÂvVF–ò÷vV&Òs°¢6öç7BW‡FVç6–öâÒG—Ræ–æ6ÇVFW2‚v×Br’òvÓFr¢G—Ræ–æ6ÇVFW2‚vövrr’òvövrr¢wvV&Òs°¢6öç7Bf÷&ÒÒæWrf÷&ÔFF‚“°¢f÷&ÒæVæB‚vVF–òrÂæWr&Æö"†6‡Væ·2Â·G—WÒ’ÂvF–7FF–öââr²W‡FVç6–öâ“°¢f÷&ÒæVæB‚vÖöFRrÂfö–6TÖöFR“°¢6öç7B&W7öç6RÒv—BfWF6‚‚rö’÷G&ç67&—F–öârÂ¶ÖWF†öC¢uõ5BrÂ&öG“¢f÷&×Ò“°¢6öç7B&W7VÇBÒv—B&W7öç6Ræ§6öâ‚’æ6F6‚‚‚’Óâ‡·Ò’“°¢–b‚&W7öç6Ræö²’F‡&÷rW'&÷"‡&W7VÇBæW'&÷"ÇÂufö–6RG&ç67&—F–öâf–ÆVBâr“°¢ÆWBFW‡BÒG—Vöb&W7VÇBçFW‡BÓÓÒw7G&–ærrò&W7VÇBçFW‡BçG&–Ò‚’¢rs°¢–b‚FW‡B’F‡&÷rW'&÷"‚tæò7VV6‚v2FWFV7FVBâÆV6RG'’v–ââr“°¢–b‡æVÂÓÓÒ7F—fUæVÂ’f–ÆÅfö–6R‡FW‡BÂ7F—fUæVÂ“°¢Ò6F6‚†W'&÷"’°¢–b‡æVÂÓÒ7F—fUæVÂ’&WGW&ã°¢æVÂçfö–6U7FGW2ÒW'&÷#òæÖW76vRÇÂufö–6RG&ç67&—F–öâf–ÆVBâÆV6RG'’v–ââs°¢&Vg&W6…f–Wr‡G'VR“°¢Ğ¢Ó°¢&V6÷&FW"ç7F'B‚“°¢æVÂçfö–6U7FGW2ÒtÆ—7FVæ–æ~(
-bF7F÷Æ—7FVæ–ærv†Vâf–æ—6†VBâs°¢Ò6F6‚°¢7G&VÓòævWEG&6·2‚’æf÷$V6‚‡G&6²ÓâG&6²ç7F÷‚’“°¢fö–6T6GW&RÒçVÆÃ°¢æVÂçfö–6U7FGW2ÒtÖ–7&÷†öæR66W72—2Væf–Æ&ÆRâ6†V6²F†R'&÷w6W"W&Ö—76–öâæBG'’v–ââs°¢Ğ¢&Vg&W6…f–Wr‡G'VR“°§Ğ ¦gVæ7F–öâ†æFÆTW'&÷"†W'&÷"’°¢6†÷tÖW76vR†W'&÷#òæÖW76vRÇÂuF†R7F–öâ6÷VÆBæ÷B&R6ö×ÆWFVBâr“°§Ğ ¦gVæ7F–öâFövvÆTFB‡6†÷r’°¢6Æ÷6TVF—B‚“°¢–b‚6†÷r’6Æ÷6U&V6÷&EæVÂ‚“°¢FD'WGFöâæ†–FFVâÒ6†÷s°¢FDf÷&Òæ†–FFVâÒ6†÷s°¢–b‡6†÷r’°¢&Vg&W6…f–Wr‡G'VR“°¢FDf÷&ÒçVW'•6VÆV7F÷"‚rææWrÖ76–væVRr’æ†–FFVâÒ—4FÖ–â‚“°¢FDf÷&ÒæVÆVÖVçG2æ76–væVRæ–ææW$…DÔÂÒ6VÆV7EV÷ÆR‚rrÂG'VR“°¢FDf÷&ÒæVÆVÖVçG2æ6Æ–VçBæfö7W2‚“°¢ÒVÇ6RFD'WGFöâæfö7W2‚“°§Ğ ¦7–æ2gVæ7F–öâ6Æ–6´7F–öâ†'WGFöâ’°¢6öç7B¶7F–öâÂf–ÇFW#¢7FGW2ÂFööÂÂ–GÒÒ'WGFöâæFF6WC°¢6öç7B·&V6÷&BÂWFFWÒÒv÷&µF&vWB†'WGFöâ“°¢–b†7F–öãÓÓÒv6Æ÷VB×6–vçWr’&WGW&â6–vä–ä6Æ÷VB†'WGFöâæf÷&ÒÇG'VR“°¢–b†7F–öâÓÓÒw7V&Ö—BÖf÷&Òr’&WGW&âfÆ–FFTæE7V&Ö—B†'WGFöâæf÷&Ò“°¢–b‡7FGW2’°¢6Æ÷6TVF—B‚“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢f–ÇFW"Ò7FGW3°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b‡FööÂÇÂ7F–öâÓÓÒvÖVçRr’&WGW&â6VÆV7EFööÂ‡FööÂÇÂ†7W'&VçEFööÂòçVÆÂ¢wFVÒr’“°¢–b†7F–öâÓÓÒw6†÷rÖFBrÇÂ7F–öâÓÓÒv6æ6VÂÖFBr’&WGW&âFövvÆTFB†7F–öâÓÓÒw6†÷rÖFBr“°¢–b†7F–öâÓÓÒw–âr’°¢6Æ÷6TVF—B‚“°¢6†ævTf–VÆB‡&V6÷&BÂçVÆÂÂw–ææVBrÂ&V6÷&Bç–ææVB“°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b†7F–öâÓÓÒvVF—Br’&WGW&â÷VäVF—F÷"‡&V6÷&BÂWFFR“°¢–b†7F–öâÓÓÒvGF6†ÖVçG2r’&WGW&â÷Vå&V6÷&EæVÂ‚vÖVF–rÂ&V6÷&BÂWFFR“°¢–b†7F–öâÓÓÒw&VÖ–æFW"r’&WGW&â÷Vå&V6÷&EæVÂ‚w&VÖ–æFW"rÂ&V6÷&BÂWFFR“°¢–b†7F–öâÓÓÒwfö–6Rr’&WGW&â÷Vå&V6÷&EæVÂ‚wfö–6RrÂ&V6÷&BÂWFFR“°¢–b†7F–öâÓÓÒv6Æ÷6R×æVÂr’°¢6Æ÷6TVF—B‚“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b†7F–öâÓÓÒw&VÖ÷fR×&VÖ–æFW"r’°¢–b‡&V6÷&BÓÓÒæWuv÷&µ&V6÷&B’WFFRç&VÖ–æFW"ÒçVÆÃ°¢VÇ6R6†ævTf–VÆB‡&V6÷&BÂWFFRÂw&VÖ–æFW"rÂçVÆÂ“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b†7F–öâÓÓÒv6†ö÷6RÖf–ÆW2rÇÂ7F–öâÓÓÒwF¶R×†÷FòrÇÂ7F–öâÓÓÒv6GW&R×f–FVòr’°¢f–ÆUF&vWBÒf–ÆU7V2‡&V6÷&BÂWFFR“°¢GF6†ÖVçD–çWBæ×VÇF—ÆRÒ7F–öâÓÓÒv6†ö÷6RÖf–ÆW2s°¢6öç7B66WBÒ7F–öâÓÓÒwF¶R×†÷Fòròv–ÖvRò¢r¢7F–öâÓÓÒv6GW&R×f–FVòròwf–FVòò¢r¢rs°¢&WGW&âf–ÆT6†ö÷6W"†GF6†ÖVçD–çWBÂ66WBÂ66WBòvVçf—&öæÖVçBr¢rr“°¢Ğ¢–b†7F–öâÓÓÒv6GW&RÖVF–òr’&WGW&âFövvÆTVF–ò†f–ÆU7V2‡&V6÷&BÂWFFR’“°¢–b†7F–öâÓÓÒw&Wf–÷W2ÖÖVF–rÇÂ7F–öâÓÓÒvæW‡BÖÖVF–r’&WGW&â6†–gDÖVF–†7F–öâÓÓÒw&Wf–÷W2ÖÖVF–ròÓ¢“°¢–b†7F–öâÓÓÒw¦ööÒr’°¢æVÂç¦ööÒÒæVÂç¦ööÓ°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b…²vF÷væÆöBÖÖVF–rÂv÷VâÖÖVF–rÂw6†&RÖÖVF–uÒæ–æ6ÇVFW2†7F–öâ’’&WGW&âf–ÆT7F–öâ†7F–öâÂWFFR“°¢–b†7F–öâÓÓÒw7F'B×fö–6Rr’&WGW&â7F'Efö–6R‚“°¢–b†7F–öâÓÓÒvFVÖò×fö–6Rr’&WGW&âf–ÆÅfö–6R‡fö–6TÖöFW5·fö–6TÖöFUÒæFVÖòÂæVÂ“°¢–b†7F–öâbb'WGFöâæ6Æ÷6W7B‚rçFööÇ2r’’&WGW&â'VåFööÂ†7F–öâÂ–B“°§Ğ ¦gVæ7F–öâ&VÆV6U&W72‚’°¢–b†7F—fU&W72ÓÓÒçVÆÂ’&WGW&ã°¢6ÆV%F–ÖV÷WB†VæE&W75F–ÖW"“°¢7F—fU&W72ÒçVÆÃ°¢òòÆWBF†R6Æ–6¶VB'WGFöâ÷"F†R6†V6¶&÷‚w2æF—fR6†ævRWfVçB'Vâf—'7Bà¢6WEF–ÖV÷WB‚‚’Óâ°¢–b†FVfW'&VE&VæFW"ÓÒçVÆÂ’&Vg&W6…f–Wr†FVfW'&VE&VæFW"“°¢ÒÂ“°§Ğ §&ö÷BæFDWfVçDÆ—7FVæW"‚v6Æ–6²rÂWfVçBÓâ°¢6öç7B'WGFöâÒWfVçBçF&vWBæ6Æ÷6W7B‚v'WGFöâr“°¢&VÆV6U&W72‚“°¢–b†'WGFöâbb&VG’’fö–B6Æ–6´7F–öâ†'WGFöâ’æ6F6‚††æFÆTW'&÷"“°§Ò“° §&ö÷BæFDWfVçDÆ—7FVæW"‚v–çWBrÂWfVçBÓâ°¢6öç7B–çWBÒWfVçBçF&vWC°¢–b†–çWBÓÓÒ6V&6‚’°¢6Æ÷6TVF—B‚“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢&WGW&â&Vg&W6…f–Wr‡G'VR“°¢Ğ¢–b†–çWBæÖF6†W2‚ræG&gBr’’°¢v÷&µF&vWB†–çWB’çWFFRçFW‡BÒ–çWBçfÇVS°¢ÒVÇ6R–b†–çWBæÖF6†W2‚ræVF—F÷"r’bbVF—F–ær’°¢VF—F–ærçfÇVRÒ–çWBçfÇVS°¢6ÆV%F–ÖV÷WB‡6fUF–ÖW"“°¢6fUF–ÖW"Ò6WEF–ÖV÷WB‚‚’ÓâW'6—7DVF—B†fÇ6R’ÂCS“°¢Ğ§Ò“° §&ö÷BæFDWfVçDÆ—7FVæW"‚vfö7W6÷WBrÂWfVçBÓâ°¢–b‚WfVçBçF&vWBæÖF6†W2‚ræVF—F÷"r’’&WGW&ã°¢6öç7BVF—BÒVF—F–æs°¢6öç7BæW‡BÒWfVçBç&VÆFVEF&vWC°¢6öç7Bw&÷WÒWfVçBçF&vWBæ6Æ÷6W7B‚u¶FF×WFFUÒr“°¢–b†æW‡Còæ6Æ÷6W7B‚u¶FF×WFFUÒr’ÓÓÒw&÷W’&WGW&ã°¢6WEF–ÖV÷WB‚‚’Óâ°¢–b‚VF—BÇÂVF—F–ærÓÒVF—BÇÂFö7VÖVçBæ7F—fTVÆVÖVçCòæÖF6†W2‚ræVF—F÷"r’ÇÂf–ÆUF&vWBÇÀ¢æVÃòç&V6÷&D–BÓÓÒVF—Bç&V6÷&D–BbbæVÂçWFFT–BÓÓÒVF—BçWFFT–B’&WGW&ã°¢6Æ÷6TVF—B‚“°¢&Vg&W6…f–Wr‡G'VR“°¢ÒÂ“°§Ò“° §&ö÷BæFDWfVçDÆ—7FVæW"‚v¶W–F÷vârÂWfVçBÓâ°¢–b‚&VG’ÇÂWfVçBæ¶W’ÓÒtVçFW"rÇÂWfVçBæ—46ö×÷6–ærÇÂWfVçBæ¶W”6öFRÓÓÒ##’’&WGW&ã°¢6öç7Bf–VÆBÒWfVçBçF&vWC°¢–b†f–VÆBæÖF6†W2‚ræVF—F÷"r’’°¢WfVçBç&WfVçDFVfVÇB‚“°¢6Æ÷6TVF—B‚“°¢&Vg&W6…f–Wr‡G'VR“°¢ÒVÇ6R–b†f–VÆBæf÷&Òbbf–VÆBæÖF6†W2‚v–çWC¦æ÷B…·G—UÒ’Â–çWE·G—SÒ'FW‡B%Òr’’°¢WfVçBç&WfVçDFVfVÇB‚“°¢–b‚WfVçBç&WVB’fö–BfÆ–FFTæE7V&Ö—B†f–VÆBæf÷&Ò’æ6F6‚††æFÆTW'&÷"“°¢Ğ§Ò“° §&ö÷BæFDWfVçDÆ—7FVæW"‚wö–çFW&F÷vârÂWfVçBÓâ°¢6ÆV%F–ÖV÷WB†VæE&W75F–ÖW"“°¢7F—fU&W72ÒWfVçBçö–çFW$–C°¢–b†WfVçBçF&vWBæ6Æ÷6W7B‚ræf–ÆR×&Wf–Wrr’bbæVÃòç¦ööÒ’7v—U7F'BÒ¶WfVçBæ6Æ–VçE‚ÂWfVçBæ6Æ–VçE•Ó°§Ò“°§v–æF÷ræFDWfVçDÆ—7FVæW"‚wö–çFW'WrÂWfVçBÓâ°¢–b†WfVçBçö–çFW$–BÓÓÒ7F—fU&W72’VæE&W75F–ÖW"Ò6WEF–ÖV÷WB‡&VÆV6U&W72Â3S“°§Ò“°§v–æF÷ræFDWfVçDÆ—7FVæW"‚wö–çFW&6æ6VÂrÂWfVçBÓâ°¢–b†WfVçBçö–çFW$–BÓÓÒ7F—fU&W72’&VÆV6U&W72‚“°§Ò“°§&ö÷BæFDWfVçDÆ—7FVæW"‚wö–çFW'WrÂWfVçBÓâ°¢–b‚7v—U7F'B’&WGW&ã°¢6öç7B·‚Â•ÒÒ7v—U7F'C°¢7v—U7F'BÒçVÆÃ°¢–b‚WfVçBçF&vWBæ6Æ÷6W7B‚ræf–ÆR×&Wf–Wrr’ÇÂÖF‚æ'2†WfVçBæ6Æ–VçE‚Ò‚’ÂCRÇÀ¢ÖF‚æ'2†WfVçBæ6Æ–VçE’Ò’’âÖF‚æ'2†WfVçBæ6Æ–VçE‚Ò‚’’&WGW&ã°¢6†–gDÖVF–†WfVçBæ6Æ–VçE‚Â‚ò¢Ó“°§Ò“°§&ö÷BæFDWfVçDÆ—7FVæW"‚wö–çFW&6æ6VÂrÂ‚’Óâ²7v—U7F'BÒçVÆÃ²Ò“° ¦f÷"†6öç7B–6¶W"öb¶GF6†ÖVçD–çWBÂ–×÷'D–çWBÂ&W7F÷&T–çWEÒ’°¢–6¶W"æFDWfVçDÆ—7FVæW"‚v6æ6VÂrÂ‚’Óâ²–b‡–6¶W"ÓÓÒGF6†ÖVçD–çWB’f–ÆUF&vWBÒçVÆÃ²Ò“°§Ğ ¦7–æ2gVæ7F–öâ6†ævT7F–öâ†–çWB’°¢–b†–çWBÓÓÒGF6†ÖVçD–çWB’°¢6öç7BF&vWBÒf–ÆUF&vWC°¢f–ÆUF&vWBÒçVÆÃ°¢–b‡F&vWB’v—BFDf–ÆW2‡F&vWBÂ'&’æg&öÒ†–çWBæf–ÆW2’“°¢ÒVÇ6R–b†–çWBÓÓÒ–×÷'D–çWBbb—4FÖ–â‚’bb–çWBæf–ÆW5³Ò’°¢7FvVD–×÷'BÒ–×÷'E&V6÷&G2†v—B&VEv÷&¶&öö²†–çWBæf–ÆW5³Ò’“°¢7FvVD&6·WÒçVÆÃ°¢&Vg&W6…f–Wr‡G'VR“°¢ÒVÇ6R–b†–çWBÓÓÒ&W7F÷&T–çWBbb—4FÖ–â‚’bb–çWBæf–ÆW5³Ò’°¢7FvVD&6·WÒv—B÷Vä&6·W†–çWBæf–ÆW5³Ò“°¢7FvVD–×÷'BÒçVÆÃ°¢&Vg&W6…f–Wr‡G'VR“°¢ÒVÇ6R–b†–çWBæÖF6†W2‚rç&öf–ÆRr’’°¢–b‚V÷ÆRæ–æ6ÇVFW2†–çWBçfÇVR’’&WGW&ã°¢6Æ÷6TVF—B‚“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢7F÷"Ò–çWBçfÇVS°¢6fU6W76–öâçw&—FR‚v7F÷"rÂ7F÷"“°¢7FvVD–×÷'BÒçVÆÃ°¢7FvVD&6·WÒçVÆÃ°¢–b‚FDf÷&Òæ†–FFVâ’°¢FDf÷&Òæ†–FFVâÒG'VS°¢FD'WGFöâæ†–FFVâÒfÇ6S°¢Ğ¢&Vg&W6…f–Wr‡G'VR“°¢ÒVÇ6R–b†–çWBæÖF6†W2‚ræ×’×v÷&²r’’°¢6Æ÷6TVF—B‚“°¢×•v÷&²Ò–çWBæ6†V6¶VC°¢&Vg&W6…f–Wr‡G'VR“°¢ÒVÇ6R–b†–çWBæÖF6†W2‚u¶FFÖf÷&ÓÒ&76–vâ%Ò6VÆV7E¶æÖSÒ'&V6÷&B%Òr’’°¢76–væÖVçE&V6÷&D–BÒ–çWBçfÇVS°¢–çWBæf÷&ÒæVÆVÖVçG2æ76–væVRæ–ææW$…DÔÂÒ6VÆV7EV÷ÆR‡&V6÷&DB‡v÷&¶–ærÂ–çWBçfÇVR“òæ76–væVBÇÂrrÂG'VR“°¢ÒVÇ6R–b†–çWBæÖF6†W2‚rçfö–6RÖÆæwVvRr’bb÷vç2‡fö–6TÖöFW2Â–çWBçfÇVR’’°¢fö–6TÖöFRÒ–çWBçfÇVS°¢6fU6W76–öâçw&—FR‚wfö–6RrÂfö–6TÖöFR“°¢ÒVÇ6R–b†–çWBçG—RÓÓÒv6†V6¶&÷‚r’°¢6Æ÷6TVF—B‚“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢6öç7B·&V6÷&GÒÒv÷&µF&vWB†–çWB“°¢–b‚&V6÷&B’&WGW&ã°¢6†ævTf–VÆB‡&V6÷&BÂçVÆÂÂvFöæRrÂ–çWBæ6†V6¶VB“°¢&Vg&W6…f–Wr‡G'VR“°¢Ğ§Ğ §&ö÷BæFDWfVçDÆ—7FVæW"‚v6†ævRrÂWfVçBÓâ°¢&VÆV6U&W72‚“°¢–b†&VG’’fö–B6†ævT7F–öâ†WfVçBçF&vWB’æ6F6‚††æFÆTW'&÷"“°§Ò“° ¦7–æ2gVæ7F–öâ7V&Ö—B†f÷&Ò’°¢–b†f÷&ÒæFF6WBæf÷&ÓÓÓÒv6Æ÷VBÖÆöv–âr’&WGW&â6–vä–ä6Æ÷VB†f÷&Ò“°¢6öç7BFFÒæWrf÷&ÔFF†f÷&Ò“°¢–b†f÷&ÒæFF6WBæf÷&ÓÓÓÒv6Æ÷VBÖVç&öÂr’°¢–b‚—4FÖ–â‚’’&WGW&ã°¢v—B6Æ÷VE'2‚wv÷&µ÷&Vv—7FW%ö&÷fU÷7FfbrÇ·÷v÷&·76S¦6Æ÷VEv÷&·76R‚’ÇöVÖ–Ã¥7G&–ær†FFævWB‚vVÖ–Âr’’ÇöF—7Æ•öæÖS¥7G&–ær†FFævWB‚vÆ&VÂr’—Ò“°¢f÷&Òç&W6WB‚“°¢6†÷tÖW76vR‚t&÷fVBâF†R7FfbÖVÖ&W"6â7&VFRâ66÷VçBv—F‚F†—2VÖ–ÂæBF†Vâ6–vâ–ââr“°¢&WGW&ã°¢Ğ¢6öç7B·&V6÷&BÂWFFWÒÒv÷&µF&vWB†f÷&Ò“°¢–b†f÷&ÒÓÓÒFDf÷&Ò’°¢6öç7BæÖRÒ7G&–ær†FFævWB‚v6Æ–VçBr’’çG&–Ò‚“°¢–b‚æÖR’&WGW&ã°¢6öç7BG&gBÒG&gDf÷"†æWuv÷&µ&V6÷&B“°¢G&gBçFW‡BÒ7G&–ær†FFævWB‚wWFFRr’ÇÂrr’çG&–Ò‚“°¢6öç7Bf—'7BÒ—5f—6–&ÆR†G&gB’òÖ¶UWFFR†G&gBçFW‡BÂG&gBæÖVF–ÂG&gBç&VÖ–æFW"ÂG&gBæ–B’¢çVÆÃ°¢6öç7BW†—7F–ærÒv÷&¶–ærç&V6÷&G2æf–æB†—FVÒÓâæ÷&ÖÆ—¦R†—FVÒææÖR’ÓÓÒæ÷&ÖÆ—¦R†æÖR’“°¢–b†W†—7F–ær’°¢–b†f—'7B’VçVWVR†÷W&F–öâ‚vVæBrÂ·&V6÷&D–C¢W†—7F–æræ–BÂWFFS¢f—'7GÒ’“°¢6†÷tÖW76vR‚t÷VæVBF†RW†—7F–ær6Æ–VçBVçG'’âr“°¢6V&6‚çfÇVRÒW†—7F–ærææÖS°¢ÒVÇ6R°¢6öç7B76–væVBÒ—4FÖ–â‚’bbV÷ÆRæ–æ6ÇVFW2†FFævWB‚v76–væVRr’’òFFævWB‚v76–væVRr’¢rs°¢VçVWVR†÷W&F–öâ‚v7&VFRrÂ·&V6÷&C¢Ö¶U&V6÷&B†æÖRÂf—'7Bò¶f—'7EÒ¢µÒÂ76–væVB—Ò’“°¢6V&6‚çfÇVRÒrs°¢Ğ¢×•v÷&²ÒfÇ6S°¢f–ÇFW"ÒvÆÂs°¢f÷&Òç&W6WB‚“°¢G&gG2æFVÆWFR†æWuv÷&µ&V6÷&Bæ–B“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢FövvÆTFB†fÇ6R“°¢ÒVÇ6R–b†f÷&ÒæFF6WBæf÷&ÒÓÓÒvVæBr’°¢–b‚&V6÷&BÇÂ&V6÷&BæFöæR’&WGW&ã°¢–b‚WFFRçFW‡BçG&–Ò‚’bbWFFRæÖVF–æÆVæwF‚’°¢6†÷tÖW76vR‚uG—RâWFFR÷"GF6‚f–ÆRÂF†VâFF†R'&÷rFò6fRâr“°¢f÷&ÒçVW'•6VÆV7F÷"‚ræG&gBr“òæfö7W2‚“°¢&WGW&ã°¢Ğ¢VçVWVR†÷W&F–öâ‚vVæBrÂ·&V6÷&D–C¢&V6÷&Bæ–BÂWFFS¢Ö¶UWFFR‡WFFRçFW‡BçG&–Ò‚’ÂWFFRæÖVF–ÂçVÆÂÂWFFRæ–B—Ò’“°¢G&gG2æFVÆWFR‡&V6÷&Bæ–B“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢&Vg&W6…f–Wr‡G'VR“°¢&V6÷&G4&VçVW'•6VÆV7F÷"‚u¶FF×&V6÷&CÒ"r²&V6÷&Bæ–B²r%ÒæG&gBr“òæfö7W2‚“°¢&WGW&ã°¢ÒVÇ6R–b†f÷&ÒæFF6WBæf÷&ÒÓÓÒw&VÖ–æFW"r’°¢6öç7BBÒg&öÔ–æF––çWB…7G&–ær†FFævWB‚wv†Vâr’ÇÂrr’“°¢6öç7B&VÖ–æFW"Ò¶–C¢Ö¶T–B‚’ÂBÂæ÷FS¢7G&–ær†FFævWB‚væ÷FRr’ÇÂrr’çG&–Ò‚’Â÷væW#¢7F÷'Ó°¢–b‡&V6÷&BÓÓÒæWuv÷&µ&V6÷&B’WFFRç&VÖ–æFW"Ò&VÖ–æFW#°¢VÇ6R6†ævTf–VÆB‡&V6÷&BÂWFFRÂw&VÖ–æFW"rÂ&VÖ–æFW"“°¢6Æ÷6U&V6÷&EæVÂ‚“°¢6†÷tÖW76vR‚u&VÖ–æFW"6fVBâr“°¢WFFU6–væÇ2‡G'VR“°¢ÒVÇ6R–b†f÷&ÒæFF6WBæf÷&ÒÓÓÒv76–vârbb—4FÖ–â‚’’°¢6öç7B7W'&VçBÒ&V6÷&DB‡v÷&¶–ærÂFFævWB‚w&V6÷&Br’“°¢6öç7B76–væVRÒ7G&–ær†FFævWB‚v76–væVRr’ÇÂrr“°¢–b†7W'&VçBbb†76–væVRÓÓÒrrÇÂV÷ÆRæ–æ6ÇVFW2†76–væVR’’’°¢6†ævTf–VÆB†7W'&VçBÂçVÆÂÂv76–væVBrÂ76–væVR“°¢6†÷tÖW76vR†76–væVRò7W'&VçBææÖR²r76–væVBFòr²W'6öäæÖR†76–væVR’²râr¢t76–væÖVçB6ÆV&VBf÷"r²7W'&VçBææÖR²râr“°¢Ğ¢Ğ¢&Vg&W6…f–Wr‡G'VR“°§Ğ ¦7–æ2gVæ7F–öâfÆ–FFTæE7V&Ö—B†f÷&Ò’°¢–b†f÷&Óòç&W÷'EfÆ–F—G’‚’’v—B7V&Ö—B†f÷&Ò“°§Ğ §&ö÷BæFDWfVçDÆ—7FVæW"‚w7V&Ö—BrÂWfVçBÓâ°¢WfVçBç&WfVçDFVfVÇB‚“°¢–b†&VG’’fö–BfÆ–FFTæE7V&Ö—B†WfVçBçF&vWB’æ6F6‚††æFÆTW'&÷"“°§Ò“° §v–æF÷ræFDWfVçDÆ—7FVæW"‚vfö7W2rÂ‚’Óâ²–b†öæÆ–æRbb&VG’’fö–B&Vg&W6…6†&VB‚“²Ò“°¦gVæ7F–öâæWGv÷&´6†ævVB‚’°¢–b‚&VG’’&WGW&ã°¢öæÆ–æRÒæf–vF÷"æöäÆ–æRÓÒfÇ6Rbb6fU6W76–öâç&VB‚vöffÆ–æRr’ÓÒw–W2s°¢&Vg&W6…f–Wr†fÇ6R“°¢–b†öæÆ–æR’fö–B7–æ2‚“°§Ğ§v–æF÷ræFDWfVçDÆ—7FVæW"‚vöæÆ–æRrÂæWGv÷&´6†ævVB“°§v–æF÷ræFDWfVçDÆ—7FVæW"‚vöffÆ–æRrÂæWGv÷&´6†ævVB“°§v–æF÷ræFDWfVçDÆ—7FVæW"‚wvV†–FRrÂ‚’Óâ²–b†&VG’’6Æ÷6TVF—B‚“²Ò“°¦ÆWBÆW'D6÷VçBÒÓ°¦6öç7B–çFW'fÂÒ6WD–çFW'fÂ‚‚’Óâ°¢–b‚&ö÷Bæ—46öææV7FVB’°¢6ÆV$–çFW'fÂ†–çFW'fÂ“°¢6†ææVÃòæ6Æ÷6R‚“°¢&VÆV6U&Wf–Wr‚“°¢&WGW&ã°¢Ğ¢–b‚&VG’’&WGW&ã°¢–b†7F—fU&W72ÓÒçVÆÂ’&WGW&ã°¢WFFU6–væÇ2‡G'VR“°¢6öç7B6÷VçBÒÆW'D—FV×2‚’æÆVæwFƒ°¢–b†6÷VçBÓÒÆW'D6÷VçBbb7W'&VçEFööÂÓÓÒvÆW'G2r’&VæFW%FööÇ2‚“°¢ÆW'D6÷VçBÒ6÷VçC°§ÒÂ#S“°  ¦ÆWBæF—fU&VÖ–æFW$66†SÒrs°¦gVæ7F–öâ7–æ4æF—fU&VÖ–æFW'2‚—°¢6öç7B—FV×3×v÷&¶–ærç&V6÷&G2æf–ÇFW"‡#Óâ"æFöæR’æfÆDÖ‡#Óç"çWFFW2æf–ÇFW"‡SÓçRç&VÖ–æFW#òæ÷væW#ÓÓÖ7F÷"’æÖ‡SÓâ‡°¢–C§Rç&VÖ–æFW"æ–B²rÒr´FFRç'6R‡Rç&VÖ–æFW"æB’ÂF–ÖS¤FFRç'6R‡Rç&VÖ–æFW"æB’À¢F—FÆS§"ææÖR²r+rr²‡RçFW‡GÇÂtGF6†ÖVçBr’ÂFW‡C§Rç&VÖ–æFW"ææ÷FWÇÂuv÷&²&VÖ–æFW"p¢Ò’’“°¢6öç7BfÇVSÔ¥4ôâç7G&–æv–g’†—FV×2“°¢–b†æF—fU&VÖ–æFW$66†RÓ×fÇVR—µv÷&´æG&ö–Bç6WE&VÖ–æFW'2‡fÇVR“¶æF—fU&VÖ–æFW$66†S×fÇVS·Ğ§Ğ¦7–æ2gVæ7F–öâæF—fTf–ÆR†&Æö"ÆæÖRÆ7F–öâ—°¢6öç7B–CÕv÷&´æG&ö–Bæ&Vv–äf–ÆR†æÖRÆ&Æö"çG—WÇÂvÆ–6F–öâöö7FWB×7G&VÒrÆ7F–öâÆ&Æö"ç6—¦R“°¢–b‚–B—F‡&÷rW'&÷"‚t6÷VÆBæ÷B7&VFRF†RW‡÷'Bâr“°¢G'—°¢f÷"†ÆWBöfg6WCÓ¶öfg6WCÆ&Æö"ç6—¦S¶öfg6WB³ÓC“S"—°¢6öç7B'—FW3ÖæWrV–çC„'&’†v—B&Æö"ç6Æ–6R†öfg6WBÆöfg6WB³C“S"’æ'&”'VffW"‚’“°¢ÆWB&–æ'“Òrs°¢f÷"†6öç7B'—FRöb'—FW2–&–æ'’³Õ7G&–æræg&öÔ6†$6öFR†'—FR“°¢–b‚v÷&´æG&ö–Bçw&—FTf–ÆR†–BÆ'Fö†&–æ'’’’—F‡&÷rW'&÷"‚t6÷VÆBæ÷Bw&—FRF†Rf–ÆRâr“°¢Ğ¢–b‚v÷&´æG&ö–Bæf–æ—6„f–ÆR†–B’—F‡&÷rW'&÷"‚uF†RW‡÷'FVBf–ÆR—2–æ6ö×ÆWFRâr“°¢Ö6F6‚†W'&÷"—µv÷&´æG&ö–Bæ6æ6VÄf–ÆR†–B“·F‡&÷rW'&÷#·Ğ§Ğ¦ÆWB6Æ÷VEöÆÆ–æsÖfÇ6S°§6WD–çFW'fÂ†7–æ2‚“Óç°¢–b‚öæÆ–æWÇÂ6Æ÷VEv÷&·76R‚—ÇÇ7–æ6–æwÇÆ6Æ÷VEöÆÆ–æwÇÆFö7VÖVçBæ†–FFVâ—&WGW&ã°¢6Æ÷VEöÆÆ–æs×G'VS°¢G'’²–b‡VWVRç6öÖR†—FVÓÓâ—FVÒæ6öæfÆ–7B’’v—B7–æ2‚“²VÇ6Rv—B&Vg&W6…6†&VB‚“²Ğ¢f–æÆÇ’¶6Æ÷VEöÆÆ–æsÖfÇ6S·Ğ§ÒÃCS“°§v–æF÷rçw$æF—fTÖW76vS×6†÷tÖW76vS°§v–æF÷rçw$æF—fUW6SÖ6Æ÷6TVF—C°§v–æF÷rçw$æF—fT&6³Ò‚“Óç°¢–b‡æVÂ—¶6Æ÷6TVF—B‡G'VR“·æVÃÖçVÆÃ·&Vg&W6…f–Wr‡G'VR“·&WGW&âG'VS·Ğ¢–b†7W'&VçEFööÂ—·6VÆV7EFööÂ†çVÆÂ“·&WGW&âG'VS·Ğ¢–b‚FDf÷&Òæ†–FFVâ—·FövvÆTFB†fÇ6R“·&WGW&âG'VS·Ğ¢&WGW&âfÇ6S°§Ó° §fö–B&ö÷B‚“° §Ò’‚“°
+!function(e){if("object"==typeof exports&&"undefined"!=typeof module)module.exports=e();else if("function"==typeof define&&define.amd)define([],e);else{("undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof self?self:this).JSZip=e()}}(function(){return function s(a,o,h){function u(r,e){if(!o[r]){if(!a[r]){var t="function"==typeof require&&require;if(!e&&t)return t(r,!0);if(l)return l(r,!0);var n=new Error("Cannot find module '"+r+"'");throw n.code="MODULE_NOT_FOUND",n}var i=o[r]={exports:{}};a[r][0].call(i.exports,function(e){var t=a[r][1][e];return u(t||e)},i,i.exports,s,a,o,h)}return o[r].exports}for(var l="function"==typeof require&&require,e=0;e<h.length;e++)u(h[e]);return u}({1:[function(e,t,r){"use strict";var d=e("./utils"),c=e("./support"),p="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";r.encode=function(e){for(var t,r,n,i,s,a,o,h=[],u=0,l=e.length,f=l,c="string"!==d.getTypeOf(e);u<e.length;)f=l-u,n=c?(t=e[u++],r=u<l?e[u++]:0,u<l?e[u++]:0):(t=e.charCodeAt(u++),r=u<l?e.charCodeAt(u++):0,u<l?e.charCodeAt(u++):0),i=t>>2,s=(3&t)<<4|r>>4,a=1<f?(15&r)<<2|n>>6:64,o=2<f?63&n:64,h.push(p.charAt(i)+p.charAt(s)+p.charAt(a)+p.charAt(o));return h.join("")},r.decode=function(e){var t,r,n,i,s,a,o=0,h=0,u="data:";if(e.substr(0,u.length)===u)throw new Error("Invalid base64 input, it looks like a data url.");var l,f=3*(e=e.replace(/[^A-Za-z0-9+/=]/g,"")).length/4;if(e.charAt(e.length-1)===p.charAt(64)&&f--,e.charAt(e.length-2)===p.charAt(64)&&f--,f%1!=0)throw new Error("Invalid base64 input, bad content length.");for(l=c.uint8array?new Uint8Array(0|f):new Array(0|f);o<e.length;)t=p.indexOf(e.charAt(o++))<<2|(i=p.indexOf(e.charAt(o++)))>>4,r=(15&i)<<4|(s=p.indexOf(e.charAt(o++)))>>2,n=(3&s)<<6|(a=p.indexOf(e.charAt(o++))),l[h++]=t,64!==s&&(l[h++]=r),64!==a&&(l[h++]=n);return l}},{"./support":30,"./utils":32}],2:[function(e,t,r){"use strict";var n=e("./external"),i=e("./stream/DataWorker"),s=e("./stream/Crc32Probe"),a=e("./stream/DataLengthProbe");function o(e,t,r,n,i){this.compressedSize=e,this.uncompressedSize=t,this.crc32=r,this.compression=n,this.compressedContent=i}o.prototype={getContentWorker:function(){var e=new i(n.Promise.resolve(this.compressedContent)).pipe(this.compression.uncompressWorker()).pipe(new a("data_length")),t=this;return e.on("end",function(){if(this.streamInfo.data_length!==t.uncompressedSize)throw new Error("Bug : uncompressed data size mismatch")}),e},getCompressedWorker:function(){return new i(n.Promise.resolve(this.compressedContent)).withStreamInfo("compressedSize",this.compressedSize).withStreamInfo("uncompressedSize",this.uncompressedSize).withStreamInfo("crc32",this.crc32).withStreamInfo("compression",this.compression)}},o.createWorkerFrom=function(e,t,r){return e.pipe(new s).pipe(new a("uncompressedSize")).pipe(t.compressWorker(r)).pipe(new a("compressedSize")).withStreamInfo("compression",t)},t.exports=o},{"./external":6,"./stream/Crc32Probe":25,"./stream/DataLengthProbe":26,"./stream/DataWorker":27}],3:[function(e,t,r){"use strict";var n=e("./stream/GenericWorker");r.STORE={magic:"\0\0",compressWorker:function(){return new n("STORE compression")},uncompressWorker:function(){return new n("STORE decompression")}},r.DEFLATE=e("./flate")},{"./flate":7,"./stream/GenericWorker":28}],4:[function(e,t,r){"use strict";var n=e("./utils");var o=function(){for(var e,t=[],r=0;r<256;r++){e=r;for(var n=0;n<8;n++)e=1&e?3988292384^e>>>1:e>>>1;t[r]=e}return t}();t.exports=function(e,t){return void 0!==e&&e.length?"string"!==n.getTypeOf(e)?function(e,t,r,n){var i=o,s=n+r;e^=-1;for(var a=n;a<s;a++)e=e>>>8^i[255&(e^t[a])];return-1^e}(0|t,e,e.length,0):function(e,t,r,n){var i=o,s=n+r;e^=-1;for(var a=n;a<s;a++)e=e>>>8^i[255&(e^t.charCodeAt(a))];return-1^e}(0|t,e,e.length,0):0}},{"./utils":32}],5:[function(e,t,r){"use strict";r.base64=!1,r.binary=!1,r.dir=!1,r.createFolders=!0,r.date=null,r.compression=null,r.compressionOptions=null,r.comment=null,r.unixPermissions=null,r.dosPermissions=null},{}],6:[function(e,t,r){"use strict";var n=null;n="undefined"!=typeof Promise?Promise:e("lie"),t.exports={Promise:n}},{lie:37}],7:[function(e,t,r){"use strict";var n="undefined"!=typeof Uint8Array&&"undefined"!=typeof Uint16Array&&"undefined"!=typeof Uint32Array,i=e("pako"),s=e("./utils"),a=e("./stream/GenericWorker"),o=n?"uint8array":"array";function h(e,t){a.call(this,"FlateWorker/"+e),this._pako=null,this._pakoAction=e,this._pakoOptions=t,this.meta={}}r.magic="\b\0",s.inherits(h,a),h.prototype.processChunk=function(e){this.meta=e.meta,null===this._pako&&this._createPako(),this._pako.push(s.transformTo(o,e.data),!1)},h.prototype.flush=function(){a.prototype.flush.call(this),null===this._pako&&this._createPako(),this._pako.push([],!0)},h.prototype.cleanUp=function(){a.prototype.cleanUp.call(this),this._pako=null},h.prototype._createPako=function(){this._pako=new i[this._pakoAction]({raw:!0,level:this._pakoOptions.level||-1});var t=this;this._pako.onData=function(e){t.push({data:e,meta:t.meta})}},r.compressWorker=function(e){return new h("Deflate",e)},r.uncompressWorker=function(){return new h("Inflate",{})}},{"./stream/GenericWorker":28,"./utils":32,pako:38}],8:[function(e,t,r){"use strict";function A(e,t){var r,n="";for(r=0;r<t;r++)n+=String.fromCharCode(255&e),e>>>=8;return n}function n(e,t,r,n,i,s){var a,o,h=e.file,u=e.compression,l=s!==O.utf8encode,f=I.transformTo("string",s(h.name)),c=I.transformTo("string",O.utf8encode(h.name)),d=h.comment,p=I.transformTo("string",s(d)),m=I.transformTo("string",O.utf8encode(d)),_=c.length!==h.name.length,g=m.length!==d.length,b="",v="",y="",w=h.dir,k=h.date,x={crc32:0,compressedSize:0,uncompressedSize:0};t&&!r||(x.crc32=e.crc32,x.compressedSize=e.compressedSize,x.uncompressedSize=e.uncompressedSize);var S=0;t&&(S|=8),l||!_&&!g||(S|=2048);var z=0,C=0;w&&(z|=16),"UNIX"===i?(C=798,z|=function(e,t){var r=e;return e||(r=t?16893:33204),(65535&r)<<16}(h.unixPermissions,w)):(C=20,z|=function(e){return 63&(e||0)}(h.dosPermissions)),a=k.getUTCHours(),a<<=6,a|=k.getUTCMinutes(),a<<=5,a|=k.getUTCSeconds()/2,o=k.getUTCFullYear()-1980,o<<=4,o|=k.getUTCMonth()+1,o<<=5,o|=k.getUTCDate(),_&&(v=A(1,1)+A(B(f),4)+c,b+="up"+A(v.length,2)+v),g&&(y=A(1,1)+A(B(p),4)+m,b+="uc"+A(y.length,2)+y);var E="";return E+="\n\0",E+=A(S,2),E+=u.magic,E+=A(a,2),E+=A(o,2),E+=A(x.crc32,4),E+=A(x.compressedSize,4),E+=A(x.uncompressedSize,4),E+=A(f.length,2),E+=A(b.length,2),{fileRecord:R.LOCAL_FILE_HEADER+E+f+b,dirRecord:R.CENTRAL_FILE_HEADER+A(C,2)+E+A(p.length,2)+"\0\0\0\0"+A(z,4)+A(n,4)+f+b+p}}var I=e("../utils"),i=e("../stream/GenericWorker"),O=e("../utf8"),B=e("../crc32"),R=e("../signature");function s(e,t,r,n){i.call(this,"ZipFileWorker"),this.bytesWritten=0,this.zipComment=t,this.zipPlatform=r,this.encodeFileName=n,this.streamFiles=e,this.accumulate=!1,this.contentBuffer=[],this.dirRecords=[],this.currentSourceOffset=0,this.entriesCount=0,this.currentFile=null,this._sources=[]}I.inherits(s,i),s.prototype.push=function(e){var t=e.meta.percent||0,r=this.entriesCount,n=this._sources.length;this.accumulate?this.contentBuffer.push(e):(this.bytesWritten+=e.data.length,i.prototype.push.call(this,{data:e.data,meta:{currentFile:this.currentFile,percent:r?(t+100*(r-n-1))/r:100}}))},s.prototype.openedSource=function(e){this.currentSourceOffset=this.bytesWritten,this.currentFile=e.file.name;var t=this.streamFiles&&!e.file.dir;if(t){var r=n(e,t,!1,this.currentSourceOffset,this.zipPlatform,this.encodeFileName);this.push({data:r.fileRecord,meta:{percent:0}})}else this.accumulate=!0},s.prototype.closedSource=function(e){this.accumulate=!1;var t=this.streamFiles&&!e.file.dir,r=n(e,t,!0,this.currentSourceOffset,this.zipPlatform,this.encodeFileName);if(this.dirRecords.push(r.dirRecord),t)this.push({data:function(e){return R.DATA_DESCRIPTOR+A(e.crc32,4)+A(e.compressedSize,4)+A(e.uncompressedSize,4)}(e),meta:{percent:100}});else for(this.push({data:r.fileRecord,meta:{percent:0}});this.contentBuffer.length;)this.push(this.contentBuffer.shift());this.currentFile=null},s.prototype.flush=function(){for(var e=this.bytesWritten,t=0;t<this.dirRecords.length;t++)this.push({data:this.dirRecords[t],meta:{percent:100}});var r=this.bytesWritten-e,n=function(e,t,r,n,i){var s=I.transformTo("string",i(n));return R.CENTRAL_DIRECTORY_END+"\0\0\0\0"+A(e,2)+A(e,2)+A(t,4)+A(r,4)+A(s.length,2)+s}(this.dirRecords.length,r,e,this.zipComment,this.encodeFileName);this.push({data:n,meta:{percent:100}})},s.prototype.prepareNextSource=function(){this.previous=this._sources.shift(),this.openedSource(this.previous.streamInfo),this.isPaused?this.previous.pause():this.previous.resume()},s.prototype.registerPrevious=function(e){this._sources.push(e);var t=this;return e.on("data",function(e){t.processChunk(e)}),e.on("end",function(){t.closedSource(t.previous.streamInfo),t._sources.length?t.prepareNextSource():t.end()}),e.on("error",function(e){t.error(e)}),this},s.prototype.resume=function(){return!!i.prototype.resume.call(this)&&(!this.previous&&this._sources.length?(this.prepareNextSource(),!0):this.previous||this._sources.length||this.generatedError?void 0:(this.end(),!0))},s.prototype.error=function(e){var t=this._sources;if(!i.prototype.error.call(this,e))return!1;for(var r=0;r<t.length;r++)try{t[r].error(e)}catch(e){}return!0},s.prototype.lock=function(){i.prototype.lock.call(this);for(var e=this._sources,t=0;t<e.length;t++)e[t].lock()},t.exports=s},{"../crc32":4,"../signature":23,"../stream/GenericWorker":28,"../utf8":31,"../utils":32}],9:[function(e,t,r){"use strict";var u=e("../compressions"),n=e("./ZipFileWorker");r.generateWorker=function(e,a,t){var o=new n(a.streamFiles,t,a.platform,a.encodeFileName),h=0;try{e.forEach(function(e,t){h++;var r=function(e,t){var r=e||t,n=u[r];if(!n)throw new Error(r+" is not a valid compression method !");return n}(t.options.compression,a.compression),n=t.options.compressionOptions||a.compressionOptions||{},i=t.dir,s=t.date;t._compressWorker(r,n).withStreamInfo("file",{name:e,dir:i,date:s,comment:t.comment||"",unixPermissions:t.unixPermissions,dosPermissions:t.dosPermissions}).pipe(o)}),o.entriesCount=h}catch(e){o.error(e)}return o}},{"../compressions":3,"./ZipFileWorker":8}],10:[function(e,t,r){"use strict";function n(){if(!(this instanceof n))return new n;if(arguments.length)throw new Error("The constructor with parameters has been removed in JSZip 3.0, please check the upgrade guide.");this.files=Object.create(null),this.comment=null,this.root="",this.clone=function(){var e=new n;for(var t in this)"function"!=typeof this[t]&&(e[t]=this[t]);return e}}(n.prototype=e("./object")).loadAsync=e("./load"),n.support=e("./support"),n.defaults=e("./defaults"),n.version="3.10.1",n.loadAsync=function(e,t){return(new n).loadAsync(e,t)},n.external=e("./external"),t.exports=n},{"./defaults":5,"./external":6,"./load":11,"./object":15,"./support":30}],11:[function(e,t,r){"use strict";var u=e("./utils"),i=e("./external"),n=e("./utf8"),s=e("./zipEntries"),a=e("./stream/Crc32Probe"),l=e("./nodejsUtils");function f(n){return new i.Promise(function(e,t){var r=n.decompressed.getContentWorker().pipe(new a);r.on("error",function(e){t(e)}).on("end",function(){r.streamInfo.crc32!==n.decompressed.crc32?t(new Error("Corrupted zip : CRC32 mismatch")):e()}).resume()})}t.exports=function(e,o){var h=this;return o=u.extend(o||{},{base64:!1,checkCRC32:!1,optimizedBinaryString:!1,createFolders:!1,decodeFileName:n.utf8decode}),l.isNode&&l.isStream(e)?i.Promise.reject(new Error("JSZip can't accept a stream when loading a zip file.")):u.prepareContent("the loaded zip file",e,!0,o.optimizedBinaryString,o.base64).then(function(e){var t=new s(o);return t.load(e),t}).then(function(e){var t=[i.Promise.resolve(e)],r=e.files;if(o.checkCRC32)for(var n=0;n<r.length;n++)t.push(f(r[n]));return i.Promise.all(t)}).then(function(e){for(var t=e.shift(),r=t.files,n=0;n<r.length;n++){var i=r[n],s=i.fileNameStr,a=u.resolve(i.fileNameStr);h.file(a,i.decompressed,{binary:!0,optimizedBinaryString:!0,date:i.date,dir:i.dir,comment:i.fileCommentStr.length?i.fileCommentStr:null,unixPermissions:i.unixPermissions,dosPermissions:i.dosPermissions,createFolders:o.createFolders}),i.dir||(h.file(a).unsafeOriginalName=s)}return t.zipComment.length&&(h.comment=t.zipComment),h})}},{"./external":6,"./nodejsUtils":14,"./stream/Crc32Probe":25,"./utf8":31,"./utils":32,"./zipEntries":33}],12:[function(e,t,r){"use strict";var n=e("../utils"),i=e("../stream/GenericWorker");function s(e,t){i.call(this,"Nodejs stream input adapter for "+e),this._upstreamEnded=!1,this._bindStream(t)}n.inherits(s,i),s.prototype._bindStream=function(e){var t=this;(this._stream=e).pause(),e.on("data",function(e){t.push({data:e,meta:{percent:0}})}).on("error",function(e){t.isPaused?this.generatedError=e:t.error(e)}).on("end",function(){t.isPaused?t._upstreamEnded=!0:t.end()})},s.prototype.pause=function(){return!!i.prototype.pause.call(this)&&(this._stream.pause(),!0)},s.prototype.resume=function(){return!!i.prototype.resume.call(this)&&(this._upstreamEnded?this.end():this._stream.resume(),!0)},t.exports=s},{"../stream/GenericWorker":28,"../utils":32}],13:[function(e,t,r){"use strict";var i=e("readable-stream").Readable;function n(e,t,r){i.call(this,t),this._helper=e;var n=this;e.on("data",function(e,t){n.push(e)||n._helper.pause(),r&&r(t)}).on("error",function(e){n.emit("error",e)}).on("end",function(){n.push(null)})}e("../utils").inherits(n,i),n.prototype._read=function(){this._helper.resume()},t.exports=n},{"../utils":32,"readable-stream":16}],14:[function(e,t,r){"use strict";t.exports={isNode:"undefined"!=typeof Buffer,newBufferFrom:function(e,t){if(Buffer.from&&Buffer.from!==Uint8Array.from)return Buffer.from(e,t);if("number"==typeof e)throw new Error('The "data" argument must not be a number');return new Buffer(e,t)},allocBuffer:function(e){if(Buffer.alloc)return Buffer.alloc(e);var t=new Buffer(e);return t.fill(0),t},isBuffer:function(e){return Buffer.isBuffer(e)},isStream:function(e){return e&&"function"==typeof e.on&&"function"==typeof e.pause&&"function"==typeof e.resume}}},{}],15:[function(e,t,r){"use strict";function s(e,t,r){var n,i=u.getTypeOf(t),s=u.extend(r||{},f);s.date=s.date||new Date,null!==s.compression&&(s.compression=s.compression.toUpperCase()),"string"==typeof s.unixPermissions&&(s.unixPermissions=parseInt(s.unixPermissions,8)),s.unixPermissions&&16384&s.unixPermissions&&(s.dir=!0),s.dosPermissions&&16&s.dosPermissions&&(s.dir=!0),s.dir&&(e=g(e)),s.createFolders&&(n=_(e))&&b.call(this,n,!0);var a="string"===i&&!1===s.binary&&!1===s.base64;r&&void 0!==r.binary||(s.binary=!a),(t instanceof c&&0===t.uncompressedSize||s.dir||!t||0===t.length)&&(s.base64=!1,s.binary=!0,t="",s.compression="STORE",i="string");var o=null;o=t instanceof c||t instanceof l?t:p.isNode&&p.isStream(t)?new m(e,t):u.prepareContent(e,t,s.binary,s.optimizedBinaryString,s.base64);var h=new d(e,o,s);this.files[e]=h}var i=e("./utf8"),u=e("./utils"),l=e("./stream/GenericWorker"),a=e("./stream/StreamHelper"),f=e("./defaults"),c=e("./compressedObject"),d=e("./zipObject"),o=e("./generate"),p=e("./nodejsUtils"),m=e("./nodejs/NodejsStreamInputAdapter"),_=function(e){"/"===e.slice(-1)&&(e=e.substring(0,e.length-1));var t=e.lastIndexOf("/");return 0<t?e.substring(0,t):""},g=function(e){return"/"!==e.slice(-1)&&(e+="/"),e},b=function(e,t){return t=void 0!==t?t:f.createFolders,e=g(e),this.files[e]||s.call(this,e,null,{dir:!0,createFolders:t}),this.files[e]};function h(e){return"[object RegExp]"===Object.prototype.toString.call(e)}var n={load:function(){throw new Error("This method has been removed in JSZip 3.0, please check the upgrade guide.")},forEach:function(e){var t,r,n;for(t in this.files)n=this.files[t],(r=t.slice(this.root.length,t.length))&&t.slice(0,this.root.length)===this.root&&e(r,n)},filter:function(r){var n=[];return this.forEach(function(e,t){r(e,t)&&n.push(t)}),n},file:function(e,t,r){if(1!==arguments.length)return e=this.root+e,s.call(this,e,t,r),this;if(h(e)){var n=e;return this.filter(function(e,t){return!t.dir&&n.test(e)})}var i=this.files[this.root+e];return i&&!i.dir?i:null},folder:function(r){if(!r)return this;if(h(r))return this.filter(function(e,t){return t.dir&&r.test(e)});var e=this.root+r,t=b.call(this,e),n=this.clone();return n.root=t.name,n},remove:function(r){r=this.root+r;var e=this.files[r];if(e||("/"!==r.slice(-1)&&(r+="/"),e=this.files[r]),e&&!e.dir)delete this.files[r];else for(var t=this.filter(function(e,t){return t.name.slice(0,r.length)===r}),n=0;n<t.length;n++)delete this.files[t[n].name];return this},generate:function(){throw new Error("This method has been removed in JSZip 3.0, please check the upgrade guide.")},generateInternalStream:function(e){var t,r={};try{if((r=u.extend(e||{},{streamFiles:!1,compression:"STORE",compressionOptions:null,type:"",platform:"DOS",comment:null,mimeType:"application/zip",encodeFileName:i.utf8encode})).type=r.type.toLowerCase(),r.compression=r.compression.toUpperCase(),"binarystring"===r.type&&(r.type="string"),!r.type)throw new Error("No output type specified.");u.checkSupport(r.type),"darwin"!==r.platform&&"freebsd"!==r.platform&&"linux"!==r.platform&&"sunos"!==r.platform||(r.platform="UNIX"),"win32"===r.platform&&(r.platform="DOS");var n=r.comment||this.comment||"";t=o.generateWorker(this,r,n)}catch(e){(t=new l("error")).error(e)}return new a(t,r.type||"string",r.mimeType)},generateAsync:function(e,t){return this.generateInternalStream(e).accumulate(t)},generateNodeStream:function(e,t){return(e=e||{}).type||(e.type="nodebuffer"),this.generateInternalStream(e).toNodejsStream(t)}};t.exports=n},{"./compressedObject":2,"./defaults":5,"./generate":9,"./nodejs/NodejsStreamInputAdapter":12,"./nodejsUtils":14,"./stream/GenericWorker":28,"./stream/StreamHelper":29,"./utf8":31,"./utils":32,"./zipObject":35}],16:[function(e,t,r){"use strict";t.exports=e("stream")},{stream:void 0}],17:[function(e,t,r){"use strict";var n=e("./DataReader");function i(e){n.call(this,e);for(var t=0;t<this.data.length;t++)e[t]=255&e[t]}e("../utils").inherits(i,n),i.prototype.byteAt=function(e){return this.data[this.zero+e]},i.prototype.lastIndexOfSignature=function(e){for(var t=e.charCodeAt(0),r=e.charCodeAt(1),n=e.charCodeAt(2),i=e.charCodeAt(3),s=this.length-4;0<=s;--s)if(this.data[s]===t&&this.data[s+1]===r&&this.data[s+2]===n&&this.data[s+3]===i)return s-this.zero;return-1},i.prototype.readAndCheckSignature=function(e){var t=e.charCodeAt(0),r=e.charCodeAt(1),n=e.charCodeAt(2),i=e.charCodeAt(3),s=this.readData(4);return t===s[0]&&r===s[1]&&n===s[2]&&i===s[3]},i.prototype.readData=function(e){if(this.checkOffset(e),0===e)return[];var t=this.data.slice(this.zero+this.index,this.zero+this.index+e);return this.index+=e,t},t.exports=i},{"../utils":32,"./DataReader":18}],18:[function(e,t,r){"use strict";var n=e("../utils");function i(e){this.data=e,this.length=e.length,this.index=0,this.zero=0}i.prototype={checkOffset:function(e){this.checkIndex(this.index+e)},checkIndex:function(e){if(this.length<this.zero+e||e<0)throw new Error("End of data reached (data length = "+this.length+", asked index = "+e+"). Corrupted zip ?")},setIndex:function(e){this.checkIndex(e),this.index=e},skip:function(e){this.setIndex(this.index+e)},byteAt:function(){},readInt:function(e){var t,r=0;for(this.checkOffset(e),t=this.index+e-1;t>=this.index;t--)r=(r<<8)+this.byteAt(t);return this.index+=e,r},readString:function(e){return n.transformTo("string",this.readData(e))},readData:function(){},lastIndexOfSignature:function(){},readAndCheckSignature:function(){},readDate:function(){var e=this.readInt(4);return new Date(Date.UTC(1980+(e>>25&127),(e>>21&15)-1,e>>16&31,e>>11&31,e>>5&63,(31&e)<<1))}},t.exports=i},{"../utils":32}],19:[function(e,t,r){"use strict";var n=e("./Uint8ArrayReader");function i(e){n.call(this,e)}e("../utils").inherits(i,n),i.prototype.readData=function(e){this.checkOffset(e);var t=this.data.slice(this.zero+this.index,this.zero+this.index+e);return this.index+=e,t},t.exports=i},{"../utils":32,"./Uint8ArrayReader":21}],20:[function(e,t,r){"use strict";var n=e("./DataReader");function i(e){n.call(this,e)}e("../utils").inherits(i,n),i.prototype.byteAt=function(e){return this.data.charCodeAt(this.zero+e)},i.prototype.lastIndexOfSignature=function(e){return this.data.lastIndexOf(e)-this.zero},i.prototype.readAndCheckSignature=function(e){return e===this.readData(4)},i.prototype.readData=function(e){this.checkOffset(e);var t=this.data.slice(this.zero+this.index,this.zero+this.index+e);return this.index+=e,t},t.exports=i},{"../utils":32,"./DataReader":18}],21:[function(e,t,r){"use strict";var n=e("./ArrayReader");function i(e){n.call(this,e)}e("../utils").inherits(i,n),i.prototype.readData=function(e){if(this.checkOffset(e),0===e)return new Uint8Array(0);var t=this.data.subarray(this.zero+this.index,this.zero+this.index+e);return this.index+=e,t},t.exports=i},{"../utils":32,"./ArrayReader":17}],22:[function(e,t,r){"use strict";var n=e("../utils"),i=e("../support"),s=e("./ArrayReader"),a=e("./StringReader"),o=e("./NodeBufferReader"),h=e("./Uint8ArrayReader");t.exports=function(e){var t=n.getTypeOf(e);return n.checkSupport(t),"string"!==t||i.uint8array?"nodebuffer"===t?new o(e):i.uint8array?new h(n.transformTo("uint8array",e)):new s(n.transformTo("array",e)):new a(e)}},{"../support":30,"../utils":32,"./ArrayReader":17,"./NodeBufferReader":19,"./StringReader":20,"./Uint8ArrayReader":21}],23:[function(e,t,r){"use strict";r.LOCAL_FILE_HEADER="PK",r.CENTRAL_FILE_HEADER="PK",r.CENTRAL_DIRECTORY_END="PK",r.ZIP64_CENTRAL_DIRECTORY_LOCATOR="PK",r.ZIP64_CENTRAL_DIRECTORY_END="PK",r.DATA_DESCRIPTOR="PK\b"},{}],24:[function(e,t,r){"use strict";var n=e("./GenericWorker"),i=e("../utils");function s(e){n.call(this,"ConvertWorker to "+e),this.destType=e}i.inherits(s,n),s.prototype.processChunk=function(e){this.push({data:i.transformTo(this.destType,e.data),meta:e.meta})},t.exports=s},{"../utils":32,"./GenericWorker":28}],25:[function(e,t,r){"use strict";var n=e("./GenericWorker"),i=e("../crc32");function s(){n.call(this,"Crc32Probe"),this.withStreamInfo("crc32",0)}e("../utils").inherits(s,n),s.prototype.processChunk=function(e){this.streamInfo.crc32=i(e.data,this.streamInfo.crc32||0),this.push(e)},t.exports=s},{"../crc32":4,"../utils":32,"./GenericWorker":28}],26:[function(e,t,r){"use strict";var n=e("../utils"),i=e("./GenericWorker");function s(e){i.call(this,"DataLengthProbe for "+e),this.propName=e,this.withStreamInfo(e,0)}n.inherits(s,i),s.prototype.processChunk=function(e){if(e){var t=this.streamInfo[this.propName]||0;this.streamInfo[this.propName]=t+e.data.length}i.prototype.processChunk.call(this,e)},t.exports=s},{"../utils":32,"./GenericWorker":28}],27:[function(e,t,r){"use strict";var n=e("../utils"),i=e("./GenericWorker");function s(e){i.call(this,"DataWorker");var t=this;this.dataIsReady=!1,this.index=0,this.max=0,this.data=null,this.type="",this._tickScheduled=!1,e.then(function(e){t.dataIsReady=!0,t.data=e,t.max=e&&e.length||0,t.type=n.getTypeOf(e),t.isPaused||t._tickAndRepeat()},function(e){t.error(e)})}n.inherits(s,i),s.prototype.cleanUp=function(){i.prototype.cleanUp.call(this),this.data=null},s.prototype.resume=function(){return!!i.prototype.resume.call(this)&&(!this._tickScheduled&&this.dataIsReady&&(this._tickScheduled=!0,n.delay(this._tickAndRepeat,[],this)),!0)},s.prototype._tickAndRepeat=function(){this._tickScheduled=!1,this.isPaused||this.isFinished||(this._tick(),this.isFinished||(n.delay(this._tickAndRepeat,[],this),this._tickScheduled=!0))},s.prototype._tick=function(){if(this.isPaused||this.isFinished)return!1;var e=null,t=Math.min(this.max,this.index+16384);if(this.index>=this.max)return this.end();switch(this.type){case"string":e=this.data.substring(this.index,t);break;case"uint8array":e=this.data.subarray(this.index,t);break;case"array":case"nodebuffer":e=this.data.slice(this.index,t)}return this.index=t,this.push({data:e,meta:{percent:this.max?this.index/this.max*100:0}})},t.exports=s},{"../utils":32,"./GenericWorker":28}],28:[function(e,t,r){"use strict";function n(e){this.name=e||"default",this.streamInfo={},this.generatedError=null,this.extraStreamInfo={},this.isPaused=!0,this.isFinished=!1,this.isLocked=!1,this._listeners={data:[],end:[],error:[]},this.previous=null}n.prototype={push:function(e){this.emit("data",e)},end:function(){if(this.isFinished)return!1;this.flush();try{this.emit("end"),this.cleanUp(),this.isFinished=!0}catch(e){this.emit("error",e)}return!0},error:function(e){return!this.isFinished&&(this.isPaused?this.generatedError=e:(this.isFinished=!0,this.emit("error",e),this.previous&&this.previous.error(e),this.cleanUp()),!0)},on:function(e,t){return this._listeners[e].push(t),this},cleanUp:function(){this.streamInfo=this.generatedError=this.extraStreamInfo=null,this._listeners=[]},emit:function(e,t){if(this._listeners[e])for(var r=0;r<this._listeners[e].length;r++)this._listeners[e][r].call(this,t)},pipe:function(e){return e.registerPrevious(this)},registerPrevious:function(e){if(this.isLocked)throw new Error("The stream '"+this+"' has already been used.");this.streamInfo=e.streamInfo,this.mergeStreamInfo(),this.previous=e;var t=this;return e.on("data",function(e){t.processChunk(e)}),e.on("end",function(){t.end()}),e.on("error",function(e){t.error(e)}),this},pause:function(){return!this.isPaused&&!this.isFinished&&(this.isPaused=!0,this.previous&&this.previous.pause(),!0)},resume:function(){if(!this.isPaused||this.isFinished)return!1;var e=this.isPaused=!1;return this.generatedError&&(this.error(this.generatedError),e=!0),this.previous&&this.previous.resume(),!e},flush:function(){},processChunk:function(e){this.push(e)},withStreamInfo:function(e,t){return this.extraStreamInfo[e]=t,this.mergeStreamInfo(),this},mergeStreamInfo:function(){for(var e in this.extraStreamInfo)Object.prototype.hasOwnProperty.call(this.extraStreamInfo,e)&&(this.streamInfo[e]=this.extraStreamInfo[e])},lock:function(){if(this.isLocked)throw new Error("The stream '"+this+"' has already been used.");this.isLocked=!0,this.previous&&this.previous.lock()},toString:function(){var e="Worker "+this.name;return this.previous?this.previous+" -> "+e:e}},t.exports=n},{}],29:[function(e,t,r){"use strict";var h=e("../utils"),i=e("./ConvertWorker"),s=e("./GenericWorker"),u=e("../base64"),n=e("../support"),a=e("../external"),o=null;if(n.nodestream)try{o=e("../nodejs/NodejsStreamOutputAdapter")}catch(e){}function l(e,o){return new a.Promise(function(t,r){var n=[],i=e._internalType,s=e._outputType,a=e._mimeType;e.on("data",function(e,t){n.push(e),o&&o(t)}).on("error",function(e){n=[],r(e)}).on("end",function(){try{var e=function(e,t,r){switch(e){case"blob":return h.newBlob(h.transformTo("arraybuffer",t),r);case"base64":return u.encode(t);default:return h.transformTo(e,t)}}(s,function(e,t){var r,n=0,i=null,s=0;for(r=0;r<t.length;r++)s+=t[r].length;switch(e){case"string":return t.join("");case"array":return Array.prototype.concat.apply([],t);case"uint8array":for(i=new Uint8Array(s),r=0;r<t.length;r++)i.set(t[r],n),n+=t[r].length;return i;case"nodebuffer":return Buffer.concat(t);default:throw new Error("concat : unsupported type '"+e+"'")}}(i,n),a);t(e)}catch(e){r(e)}n=[]}).resume()})}function f(e,t,r){var n=t;switch(t){case"blob":case"arraybuffer":n="uint8array";break;case"base64":n="string"}try{this._internalType=n,this._outputType=t,this._mimeType=r,h.checkSupport(n),this._worker=e.pipe(new i(n)),e.lock()}catch(e){this._worker=new s("error"),this._worker.error(e)}}f.prototype={accumulate:function(e){return l(this,e)},on:function(e,t){var r=this;return"data"===e?this._worker.on(e,function(e){t.call(r,e.data,e.meta)}):this._worker.on(e,function(){h.delay(t,arguments,r)}),this},resume:function(){return h.delay(this._worker.resume,[],this._worker),this},pause:function(){return this._worker.pause(),this},toNodejsStream:function(e){if(h.checkSupport("nodestream"),"nodebuffer"!==this._outputType)throw new Error(this._outputType+" is not supported by this method");return new o(this,{objectMode:"nodebuffer"!==this._outputType},e)}},t.exports=f},{"../base64":1,"../external":6,"../nodejs/NodejsStreamOutputAdapter":13,"../support":30,"../utils":32,"./ConvertWorker":24,"./GenericWorker":28}],30:[function(e,t,r){"use strict";if(r.base64=!0,r.array=!0,r.string=!0,r.arraybuffer="undefined"!=typeof ArrayBuffer&&"undefined"!=typeof Uint8Array,r.nodebuffer="undefined"!=typeof Buffer,r.uint8array="undefined"!=typeof Uint8Array,"undefined"==typeof ArrayBuffer)r.blob=!1;else{var n=new ArrayBuffer(0);try{r.blob=0===new Blob([n],{type:"application/zip"}).size}catch(e){try{var i=new(self.BlobBuilder||self.WebKitBlobBuilder||self.MozBlobBuilder||self.MSBlobBuilder);i.append(n),r.blob=0===i.getBlob("application/zip").size}catch(e){r.blob=!1}}}try{r.nodestream=!!e("readable-stream").Readable}catch(e){r.nodestream=!1}},{"readable-stream":16}],31:[function(e,t,s){"use strict";for(var o=e("./utils"),h=e("./support"),r=e("./nodejsUtils"),n=e("./stream/GenericWorker"),u=new Array(256),i=0;i<256;i++)u[i]=252<=i?6:248<=i?5:240<=i?4:224<=i?3:192<=i?2:1;u[254]=u[254]=1;function a(){n.call(this,"utf-8 decode"),this.leftOver=null}function l(){n.call(this,"utf-8 encode")}s.utf8encode=function(e){return h.nodebuffer?r.newBufferFrom(e,"utf-8"):function(e){var t,r,n,i,s,a=e.length,o=0;for(i=0;i<a;i++)55296==(64512&(r=e.charCodeAt(i)))&&i+1<a&&56320==(64512&(n=e.charCodeAt(i+1)))&&(r=65536+(r-55296<<10)+(n-56320),i++),o+=r<128?1:r<2048?2:r<65536?3:4;for(t=h.uint8array?new Uint8Array(o):new Array(o),i=s=0;s<o;i++)55296==(64512&(r=e.charCodeAt(i)))&&i+1<a&&56320==(64512&(n=e.charCodeAt(i+1)))&&(r=65536+(r-55296<<10)+(n-56320),i++),r<128?t[s++]=r:(r<2048?t[s++]=192|r>>>6:(r<65536?t[s++]=224|r>>>12:(t[s++]=240|r>>>18,t[s++]=128|r>>>12&63),t[s++]=128|r>>>6&63),t[s++]=128|63&r);return t}(e)},s.utf8decode=function(e){return h.nodebuffer?o.transformTo("nodebuffer",e).toString("utf-8"):function(e){var t,r,n,i,s=e.length,a=new Array(2*s);for(t=r=0;t<s;)if((n=e[t++])<128)a[r++]=n;else if(4<(i=u[n]))a[r++]=65533,t+=i-1;else{for(n&=2===i?31:3===i?15:7;1<i&&t<s;)n=n<<6|63&e[t++],i--;1<i?a[r++]=65533:n<65536?a[r++]=n:(n-=65536,a[r++]=55296|n>>10&1023,a[r++]=56320|1023&n)}return a.length!==r&&(a.subarray?a=a.subarray(0,r):a.length=r),o.applyFromCharCode(a)}(e=o.transformTo(h.uint8array?"uint8array":"array",e))},o.inherits(a,n),a.prototype.processChunk=function(e){var t=o.transformTo(h.uint8array?"uint8array":"array",e.data);if(this.leftOver&&this.leftOver.length){if(h.uint8array){var r=t;(t=new Uint8Array(r.length+this.leftOver.length)).set(this.leftOver,0),t.set(r,this.leftOver.length)}else t=this.leftOver.concat(t);this.leftOver=null}var n=function(e,t){var r;for((t=t||e.length)>e.length&&(t=e.length),r=t-1;0<=r&&128==(192&e[r]);)r--;return r<0?t:0===r?t:r+u[e[r]]>t?r:t}(t),i=t;n!==t.length&&(h.uint8array?(i=t.subarray(0,n),this.leftOver=t.subarray(n,t.length)):(i=t.slice(0,n),this.leftOver=t.slice(n,t.length))),this.push({data:s.utf8decode(i),meta:e.meta})},a.prototype.flush=function(){this.leftOver&&this.leftOver.length&&(this.push({data:s.utf8decode(this.leftOver),meta:{}}),this.leftOver=null)},s.Utf8DecodeWorker=a,o.inherits(l,n),l.prototype.processChunk=function(e){this.push({data:s.utf8encode(e.data),meta:e.meta})},s.Utf8EncodeWorker=l},{"./nodejsUtils":14,"./stream/GenericWorker":28,"./support":30,"./utils":32}],32:[function(e,t,a){"use strict";var o=e("./support"),h=e("./base64"),r=e("./nodejsUtils"),u=e("./external");function n(e){return e}function l(e,t){for(var r=0;r<e.length;++r)t[r]=255&e.charCodeAt(r);return t}e("setimmediate"),a.newBlob=function(t,r){a.checkSupport("blob");try{return new Blob([t],{type:r})}catch(e){try{var n=new(self.BlobBuilder||self.WebKitBlobBuilder||self.MozBlobBuilder||self.MSBlobBuilder);return n.append(t),n.getBlob(r)}catch(e){throw new Error("Bug : can't construct the Blob.")}}};var i={stringifyByChunk:function(e,t,r){var n=[],i=0,s=e.length;if(s<=r)return String.fromCharCode.apply(null,e);for(;i<s;)"array"===t||"nodebuffer"===t?n.push(String.fromCharCode.apply(null,e.slice(i,Math.min(i+r,s)))):n.push(String.fromCharCode.apply(null,e.subarray(i,Math.min(i+r,s)))),i+=r;return n.join("")},stringifyByChar:function(e){for(var t="",r=0;r<e.length;r++)t+=String.fromCharCode(e[r]);return t},applyCanBeUsed:{uint8array:function(){try{return o.uint8array&&1===String.fromCharCode.apply(null,new Uint8Array(1)).length}catch(e){return!1}}(),nodebuffer:function(){try{return o.nodebuffer&&1===String.fromCharCode.apply(null,r.allocBuffer(1)).length}catch(e){return!1}}()}};function s(e){var t=65536,r=a.getTypeOf(e),n=!0;if("uint8array"===r?n=i.applyCanBeUsed.uint8array:"nodebuffer"===r&&(n=i.applyCanBeUsed.nodebuffer),n)for(;1<t;)try{return i.stringifyByChunk(e,r,t)}catch(e){t=Math.floor(t/2)}return i.stringifyByChar(e)}function f(e,t){for(var r=0;r<e.length;r++)t[r]=e[r];return t}a.applyFromCharCode=s;var c={};c.string={string:n,array:function(e){return l(e,new Array(e.length))},arraybuffer:function(e){return c.string.uint8array(e).buffer},uint8array:function(e){return l(e,new Uint8Array(e.length))},nodebuffer:function(e){return l(e,r.allocBuffer(e.length))}},c.array={string:s,array:n,arraybuffer:function(e){return new Uint8Array(e).buffer},uint8array:function(e){return new Uint8Array(e)},nodebuffer:function(e){return r.newBufferFrom(e)}},c.arraybuffer={string:function(e){return s(new Uint8Array(e))},array:function(e){return f(new Uint8Array(e),new Array(e.byteLength))},arraybuffer:n,uint8array:function(e){return new Uint8Array(e)},nodebuffer:function(e){return r.newBufferFrom(new Uint8Array(e))}},c.uint8array={string:s,array:function(e){return f(e,new Array(e.length))},arraybuffer:function(e){return e.buffer},uint8array:n,nodebuffer:function(e){return r.newBufferFrom(e)}},c.nodebuffer={string:s,array:function(e){return f(e,new Array(e.length))},arraybuffer:function(e){return c.nodebuffer.uint8array(e).buffer},uint8array:function(e){return f(e,new Uint8Array(e.length))},nodebuffer:n},a.transformTo=function(e,t){if(t=t||"",!e)return t;a.checkSupport(e);var r=a.getTypeOf(t);return c[r][e](t)},a.resolve=function(e){for(var t=e.split("/"),r=[],n=0;n<t.length;n++){var i=t[n];"."===i||""===i&&0!==n&&n!==t.length-1||(".."===i?r.pop():r.push(i))}return r.join("/")},a.getTypeOf=function(e){return"string"==typeof e?"string":"[object Array]"===Object.prototype.toString.call(e)?"array":o.nodebuffer&&r.isBuffer(e)?"nodebuffer":o.uint8array&&e instanceof Uint8Array?"uint8array":o.arraybuffer&&e instanceof ArrayBuffer?"arraybuffer":void 0},a.checkSupport=function(e){if(!o[e.toLowerCase()])throw new Error(e+" is not supported by this platform")},a.MAX_VALUE_16BITS=65535,a.MAX_VALUE_32BITS=-1,a.pretty=function(e){var t,r,n="";for(r=0;r<(e||"").length;r++)n+="\\x"+((t=e.charCodeAt(r))<16?"0":"")+t.toString(16).toUpperCase();return n},a.delay=function(e,t,r){setImmediate(function(){e.apply(r||null,t||[])})},a.inherits=function(e,t){function r(){}r.prototype=t.prototype,e.prototype=new r},a.extend=function(){var e,t,r={};for(e=0;e<arguments.length;e++)for(t in arguments[e])Object.prototype.hasOwnProperty.call(arguments[e],t)&&void 0===r[t]&&(r[t]=arguments[e][t]);return r},a.prepareContent=function(r,e,n,i,s){return u.Promise.resolve(e).then(function(n){return o.blob&&(n instanceof Blob||-1!==["[object File]","[object Blob]"].indexOf(Object.prototype.toString.call(n)))&&"undefined"!=typeof FileReader?new u.Promise(function(t,r){var e=new FileReader;e.onload=function(e){t(e.target.result)},e.onerror=function(e){r(e.target.error)},e.readAsArrayBuffer(n)}):n}).then(function(e){var t=a.getTypeOf(e);return t?("arraybuffer"===t?e=a.transformTo("uint8array",e):"string"===t&&(s?e=h.decode(e):n&&!0!==i&&(e=function(e){return l(e,o.uint8array?new Uint8Array(e.length):new Array(e.length))}(e))),e):u.Promise.reject(new Error("Can't read the data of '"+r+"'. Is it in a supported JavaScript type (String, Blob, ArrayBuffer, etc) ?"))})}},{"./base64":1,"./external":6,"./nodejsUtils":14,"./support":30,setimmediate:54}],33:[function(e,t,r){"use strict";var n=e("./reader/readerFor"),i=e("./utils"),s=e("./signature"),a=e("./zipEntry"),o=e("./support");function h(e){this.files=[],this.loadOptions=e}h.prototype={checkSignature:function(e){if(!this.reader.readAndCheckSignature(e)){this.reader.index-=4;var t=this.reader.readString(4);throw new Error("Corrupted zip or bug: unexpected signature ("+i.pretty(t)+", expected "+i.pretty(e)+")")}},isSignature:function(e,t){var r=this.reader.index;this.reader.setIndex(e);var n=this.reader.readString(4)===t;return this.reader.setIndex(r),n},readBlockEndOfCentral:function(){this.diskNumber=this.reader.readInt(2),this.diskWithCentralDirStart=this.reader.readInt(2),this.centralDirRecordsOnThisDisk=this.reader.readInt(2),this.centralDirRecords=this.reader.readInt(2),this.centralDirSize=this.reader.readInt(4),this.centralDirOffset=this.reader.readInt(4),this.zipCommentLength=this.reader.readInt(2);var e=this.reader.readData(this.zipCommentLength),t=o.uint8array?"uint8array":"array",r=i.transformTo(t,e);this.zipComment=this.loadOptions.decodeFileName(r)},readBlockZip64EndOfCentral:function(){this.zip64EndOfCentralSize=this.reader.readInt(8),this.reader.skip(4),this.diskNumber=this.reader.readInt(4),this.diskWithCentralDirStart=this.reader.readInt(4),this.centralDirRecordsOnThisDisk=this.reader.readInt(8),this.centralDirRecords=this.reader.readInt(8),this.centralDirSize=this.reader.readInt(8),this.centralDirOffset=this.reader.readInt(8),this.zip64ExtensibleData={};for(var e,t,r,n=this.zip64EndOfCentralSize-44;0<n;)e=this.reader.readInt(2),t=this.reader.readInt(4),r=this.reader.readData(t),this.zip64ExtensibleData[e]={id:e,length:t,value:r}},readBlockZip64EndOfCentralLocator:function(){if(this.diskWithZip64CentralDirStart=this.reader.readInt(4),this.relativeOffsetEndOfZip64CentralDir=this.reader.readInt(8),this.disksCount=this.reader.readInt(4),1<this.disksCount)throw new Error("Multi-volumes zip are not supported")},readLocalFiles:function(){var e,t;for(e=0;e<this.files.length;e++)t=this.files[e],this.reader.setIndex(t.localHeaderOffset),this.checkSignature(s.LOCAL_FILE_HEADER),t.readLocalPart(this.reader),t.handleUTF8(),t.processAttributes()},readCentralDir:function(){var e;for(this.reader.setIndex(this.centralDirOffset);this.reader.readAndCheckSignature(s.CENTRAL_FILE_HEADER);)(e=new a({zip64:this.zip64},this.loadOptions)).readCentralPart(this.reader),this.files.push(e);if(this.centralDirRecords!==this.files.length&&0!==this.centralDirRecords&&0===this.files.length)throw new Error("Corrupted zip or bug: expected "+this.centralDirRecords+" records in central dir, got "+this.files.length)},readEndOfCentral:function(){var e=this.reader.lastIndexOfSignature(s.CENTRAL_DIRECTORY_END);if(e<0)throw!this.isSignature(0,s.LOCAL_FILE_HEADER)?new Error("Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html"):new Error("Corrupted zip: can't find end of central directory");this.reader.setIndex(e);var t=e;if(this.checkSignature(s.CENTRAL_DIRECTORY_END),this.readBlockEndOfCentral(),this.diskNumber===i.MAX_VALUE_16BITS||this.diskWithCentralDirStart===i.MAX_VALUE_16BITS||this.centralDirRecordsOnThisDisk===i.MAX_VALUE_16BITS||this.centralDirRecords===i.MAX_VALUE_16BITS||this.centralDirSize===i.MAX_VALUE_32BITS||this.centralDirOffset===i.MAX_VALUE_32BITS){if(this.zip64=!0,(e=this.reader.lastIndexOfSignature(s.ZIP64_CENTRAL_DIRECTORY_LOCATOR))<0)throw new Error("Corrupted zip: can't find the ZIP64 end of central directory locator");if(this.reader.setIndex(e),this.checkSignature(s.ZIP64_CENTRAL_DIRECTORY_LOCATOR),this.readBlockZip64EndOfCentralLocator(),!this.isSignature(this.relativeOffsetEndOfZip64CentralDir,s.ZIP64_CENTRAL_DIRECTORY_END)&&(this.relativeOffsetEndOfZip64CentralDir=this.reader.lastIndexOfSignature(s.ZIP64_CENTRAL_DIRECTORY_END),this.relativeOffsetEndOfZip64CentralDir<0))throw new Error("Corrupted zip: can't find the ZIP64 end of central directory");this.reader.setIndex(this.relativeOffsetEndOfZip64CentralDir),this.checkSignature(s.ZIP64_CENTRAL_DIRECTORY_END),this.readBlockZip64EndOfCentral()}var r=this.centralDirOffset+this.centralDirSize;this.zip64&&(r+=20,r+=12+this.zip64EndOfCentralSize);var n=t-r;if(0<n)this.isSignature(t,s.CENTRAL_FILE_HEADER)||(this.reader.zero=n);else if(n<0)throw new Error("Corrupted zip: missing "+Math.abs(n)+" bytes.")},prepareReader:function(e){this.reader=n(e)},load:function(e){this.prepareReader(e),this.readEndOfCentral(),this.readCentralDir(),this.readLocalFiles()}},t.exports=h},{"./reader/readerFor":22,"./signature":23,"./support":30,"./utils":32,"./zipEntry":34}],34:[function(e,t,r){"use strict";var n=e("./reader/readerFor"),s=e("./utils"),i=e("./compressedObject"),a=e("./crc32"),o=e("./utf8"),h=e("./compressions"),u=e("./support");function l(e,t){this.options=e,this.loadOptions=t}l.prototype={isEncrypted:function(){return 1==(1&this.bitFlag)},useUTF8:function(){return 2048==(2048&this.bitFlag)},readLocalPart:function(e){var t,r;if(e.skip(22),this.fileNameLength=e.readInt(2),r=e.readInt(2),this.fileName=e.readData(this.fileNameLength),e.skip(r),-1===this.compressedSize||-1===this.uncompressedSize)throw new Error("Bug or corrupted zip : didn't get enough information from the central directory (compressedSize === -1 || uncompressedSize === -1)");if(null===(t=function(e){for(var t in h)if(Object.prototype.hasOwnProperty.call(h,t)&&h[t].magic===e)return h[t];return null}(this.compressionMethod)))throw new Error("Corrupted zip : compression "+s.pretty(this.compressionMethod)+" unknown (inner file : "+s.transformTo("string",this.fileName)+")");this.decompressed=new i(this.compressedSize,this.uncompressedSize,this.crc32,t,e.readData(this.compressedSize))},readCentralPart:function(e){this.versionMadeBy=e.readInt(2),e.skip(2),this.bitFlag=e.readInt(2),this.compressionMethod=e.readString(2),this.date=e.readDate(),this.crc32=e.readInt(4),this.compressedSize=e.readInt(4),this.uncompressedSize=e.readInt(4);var t=e.readInt(2);if(this.extraFieldsLength=e.readInt(2),this.fileCommentLength=e.readInt(2),this.diskNumberStart=e.readInt(2),this.internalFileAttributes=e.readInt(2),this.externalFileAttributes=e.readInt(4),this.localHeaderOffset=e.readInt(4),this.isEncrypted())throw new Error("Encrypted zip are not supported");e.skip(t),this.readExtraFields(e),this.parseZIP64ExtraField(e),this.fileComment=e.readData(this.fileCommentLength)},processAttributes:function(){this.unixPermissions=null,this.dosPermissions=null;var e=this.versionMadeBy>>8;this.dir=!!(16&this.externalFileAttributes),0==e&&(this.dosPermissions=63&this.externalFileAttributes),3==e&&(this.unixPermissions=this.externalFileAttributes>>16&65535),this.dir||"/"!==this.fileNameStr.slice(-1)||(this.dir=!0)},parseZIP64ExtraField:function(){if(this.extraFields[1]){var e=n(this.extraFields[1].value);this.uncompressedSize===s.MAX_VALUE_32BITS&&(this.uncompressedSize=e.readInt(8)),this.compressedSize===s.MAX_VALUE_32BITS&&(this.compressedSize=e.readInt(8)),this.localHeaderOffset===s.MAX_VALUE_32BITS&&(this.localHeaderOffset=e.readInt(8)),this.diskNumberStart===s.MAX_VALUE_32BITS&&(this.diskNumberStart=e.readInt(4))}},readExtraFields:function(e){var t,r,n,i=e.index+this.extraFieldsLength;for(this.extraFields||(this.extraFields={});e.index+4<i;)t=e.readInt(2),r=e.readInt(2),n=e.readData(r),this.extraFields[t]={id:t,length:r,value:n};e.setIndex(i)},handleUTF8:function(){var e=u.uint8array?"uint8array":"array";if(this.useUTF8())this.fileNameStr=o.utf8decode(this.fileName),this.fileCommentStr=o.utf8decode(this.fileComment);else{var t=this.findExtraFieldUnicodePath();if(null!==t)this.fileNameStr=t;else{var r=s.transformTo(e,this.fileName);this.fileNameStr=this.loadOptions.decodeFileName(r)}var n=this.findExtraFieldUnicodeComment();if(null!==n)this.fileCommentStr=n;else{var i=s.transformTo(e,this.fileComment);this.fileCommentStr=this.loadOptions.decodeFileName(i)}}},findExtraFieldUnicodePath:function(){var e=this.extraFields[28789];if(e){var t=n(e.value);return 1!==t.readInt(1)?null:a(this.fileName)!==t.readInt(4)?null:o.utf8decode(t.readData(e.length-5))}return null},findExtraFieldUnicodeComment:function(){var e=this.extraFields[25461];if(e){var t=n(e.value);return 1!==t.readInt(1)?null:a(this.fileComment)!==t.readInt(4)?null:o.utf8decode(t.readData(e.length-5))}return null}},t.exports=l},{"./compressedObject":2,"./compressions":3,"./crc32":4,"./reader/readerFor":22,"./support":30,"./utf8":31,"./utils":32}],35:[function(e,t,r){"use strict";function n(e,t,r){this.name=e,this.dir=r.dir,this.date=r.date,this.comment=r.comment,this.unixPermissions=r.unixPermissions,this.dosPermissions=r.dosPermissions,this._data=t,this._dataBinary=r.binary,this.options={compression:r.compression,compressionOptions:r.compressionOptions}}var s=e("./stream/StreamHelper"),i=e("./stream/DataWorker"),a=e("./utf8"),o=e("./compressedObject"),h=e("./stream/GenericWorker");n.prototype={internalStream:function(e){var t=null,r="string";try{if(!e)throw new Error("No output type specified.");var n="string"===(r=e.toLowerCase())||"text"===r;"binarystring"!==r&&"text"!==r||(r="string"),t=this._decompressWorker();var i=!this._dataBinary;i&&!n&&(t=t.pipe(new a.Utf8EncodeWorker)),!i&&n&&(t=t.pipe(new a.Utf8DecodeWorker))}catch(e){(t=new h("error")).error(e)}return new s(t,r,"")},async:function(e,t){return this.internalStream(e).accumulate(t)},nodeStream:function(e,t){return this.internalStream(e||"nodebuffer").toNodejsStream(t)},_compressWorker:function(e,t){if(this._data instanceof o&&this._data.compression.magic===e.magic)return this._data.getCompressedWorker();var r=this._decompressWorker();return this._dataBinary||(r=r.pipe(new a.Utf8EncodeWorker)),o.createWorkerFrom(r,e,t)},_decompressWorker:function(){return this._data instanceof o?this._data.getContentWorker():this._data instanceof h?this._data:new i(this._data)}};for(var u=["asText","asBinary","asNodeBuffer","asUint8Array","asArrayBuffer"],l=function(){throw new Error("This method has been removed in JSZip 3.0, please check the upgrade guide.")},f=0;f<u.length;f++)n.prototype[u[f]]=l;t.exports=n},{"./compressedObject":2,"./stream/DataWorker":27,"./stream/GenericWorker":28,"./stream/StreamHelper":29,"./utf8":31}],36:[function(e,l,t){(function(t){"use strict";var r,n,e=t.MutationObserver||t.WebKitMutationObserver;if(e){var i=0,s=new e(u),a=t.document.createTextNode("");s.observe(a,{characterData:!0}),r=function(){a.data=i=++i%2}}else if(t.setImmediate||void 0===t.MessageChannel)r="document"in t&&"onreadystatechange"in t.document.createElement("script")?function(){var e=t.document.createElement("script");e.onreadystatechange=function(){u(),e.onreadystatechange=null,e.parentNode.removeChild(e),e=null},t.document.documentElement.appendChild(e)}:function(){setTimeout(u,0)};else{var o=new t.MessageChannel;o.port1.onmessage=u,r=function(){o.port2.postMessage(0)}}var h=[];function u(){var e,t;n=!0;for(var r=h.length;r;){for(t=h,h=[],e=-1;++e<r;)t[e]();r=h.length}n=!1}l.exports=function(e){1!==h.push(e)||n||r()}}).call(this,"undefined"!=typeof global?global:"undefined"!=typeof self?self:"undefined"!=typeof window?window:{})},{}],37:[function(e,t,r){"use strict";var i=e("immediate");function u(){}var l={},s=["REJECTED"],a=["FULFILLED"],n=["PENDING"];function o(e){if("function"!=typeof e)throw new TypeError("resolver must be a function");this.state=n,this.queue=[],this.outcome=void 0,e!==u&&d(this,e)}function h(e,t,r){this.promise=e,"function"==typeof t&&(this.onFulfilled=t,this.callFulfilled=this.otherCallFulfilled),"function"==typeof r&&(this.onRejected=r,this.callRejected=this.otherCallRejected)}function f(t,r,n){i(function(){var e;try{e=r(n)}catch(e){return l.reject(t,e)}e===t?l.reject(t,new TypeError("Cannot resolve promise with itself")):l.resolve(t,e)})}function c(e){var t=e&&e.then;if(e&&("object"==typeof e||"function"==typeof e)&&"function"==typeof t)return function(){t.apply(e,arguments)}}function d(t,e){var r=!1;function n(e){r||(r=!0,l.reject(t,e))}function i(e){r||(r=!0,l.resolve(t,e))}var s=p(function(){e(i,n)});"error"===s.status&&n(s.value)}function p(e,t){var r={};try{r.value=e(t),r.status="success"}catch(e){r.status="error",r.value=e}return r}(t.exports=o).prototype.finally=function(t){if("function"!=typeof t)return this;var r=this.constructor;return this.then(function(e){return r.resolve(t()).then(function(){return e})},function(e){return r.resolve(t()).then(function(){throw e})})},o.prototype.catch=function(e){return this.then(null,e)},o.prototype.then=function(e,t){if("function"!=typeof e&&this.state===a||"function"!=typeof t&&this.state===s)return this;var r=new this.constructor(u);this.state!==n?f(r,this.state===a?e:t,this.outcome):this.queue.push(new h(r,e,t));return r},h.prototype.callFulfilled=function(e){l.resolve(this.promise,e)},h.prototype.otherCallFulfilled=function(e){f(this.promise,this.onFulfilled,e)},h.prototype.callRejected=function(e){l.reject(this.promise,e)},h.prototype.otherCallRejected=function(e){f(this.promise,this.onRejected,e)},l.resolve=function(e,t){var r=p(c,t);if("error"===r.status)return l.reject(e,r.value);var n=r.value;if(n)d(e,n);else{e.state=a,e.outcome=t;for(var i=-1,s=e.queue.length;++i<s;)e.queue[i].callFulfilled(t)}return e},l.reject=function(e,t){e.state=s,e.outcome=t;for(var r=-1,n=e.queue.length;++r<n;)e.queue[r].callRejected(t);return e},o.resolve=function(e){if(e instanceof this)return e;return l.resolve(new this(u),e)},o.reject=function(e){var t=new this(u);return l.reject(t,e)},o.all=function(e){var r=this;if("[object Array]"!==Object.prototype.toString.call(e))return this.reject(new TypeError("must be an array"));var n=e.length,i=!1;if(!n)return this.resolve([]);var s=new Array(n),a=0,t=-1,o=new this(u);for(;++t<n;)h(e[t],t);return o;function h(e,t){r.resolve(e).then(function(e){s[t]=e,++a!==n||i||(i=!0,l.resolve(o,s))},function(e){i||(i=!0,l.reject(o,e))})}},o.race=function(e){var t=this;if("[object Array]"!==Object.prototype.toString.call(e))return this.reject(new TypeError("must be an array"));var r=e.length,n=!1;if(!r)return this.resolve([]);var i=-1,s=new this(u);for(;++i<r;)a=e[i],t.resolve(a).then(function(e){n||(n=!0,l.resolve(s,e))},function(e){n||(n=!0,l.reject(s,e))});var a;return s}},{immediate:36}],38:[function(e,t,r){"use strict";var n={};(0,e("./lib/utils/common").assign)(n,e("./lib/deflate"),e("./lib/inflate"),e("./lib/zlib/constants")),t.exports=n},{"./lib/deflate":39,"./lib/inflate":40,"./lib/utils/common":41,"./lib/zlib/constants":44}],39:[function(e,t,r){"use strict";var a=e("./zlib/deflate"),o=e("./utils/common"),h=e("./utils/strings"),i=e("./zlib/messages"),s=e("./zlib/zstream"),u=Object.prototype.toString,l=0,f=-1,c=0,d=8;function p(e){if(!(this instanceof p))return new p(e);this.options=o.assign({level:f,method:d,chunkSize:16384,windowBits:15,memLevel:8,strategy:c,to:""},e||{});var t=this.options;t.raw&&0<t.windowBits?t.windowBits=-t.windowBits:t.gzip&&0<t.windowBits&&t.windowBits<16&&(t.windowBits+=16),this.err=0,this.msg="",this.ended=!1,this.chunks=[],this.strm=new s,this.strm.avail_out=0;var r=a.deflateInit2(this.strm,t.level,t.method,t.windowBits,t.memLevel,t.strategy);if(r!==l)throw new Error(i[r]);if(t.header&&a.deflateSetHeader(this.strm,t.header),t.dictionary){var n;if(n="string"==typeof t.dictionary?h.string2buf(t.dictionary):"[object ArrayBuffer]"===u.call(t.dictionary)?new Uint8Array(t.dictionary):t.dictionary,(r=a.deflateSetDictionary(this.strm,n))!==l)throw new Error(i[r]);this._dict_set=!0}}function n(e,t){var r=new p(t);if(r.push(e,!0),r.err)throw r.msg||i[r.err];return r.result}p.prototype.push=function(e,t){var r,n,i=this.strm,s=this.options.chunkSize;if(this.ended)return!1;n=t===~~t?t:!0===t?4:0,"string"==typeof e?i.input=h.string2buf(e):"[object ArrayBuffer]"===u.call(e)?i.input=new Uint8Array(e):i.input=e,i.next_in=0,i.avail_in=i.input.length;do{if(0===i.avail_out&&(i.output=new o.Buf8(s),i.next_out=0,i.avail_out=s),1!==(r=a.deflate(i,n))&&r!==l)return this.onEnd(r),!(this.ended=!0);0!==i.avail_out&&(0!==i.avail_in||4!==n&&2!==n)||("string"===this.options.to?this.onData(h.buf2binstring(o.shrinkBuf(i.output,i.next_out))):this.onData(o.shrinkBuf(i.output,i.next_out)))}while((0<i.avail_in||0===i.avail_out)&&1!==r);return 4===n?(r=a.deflateEnd(this.strm),this.onEnd(r),this.ended=!0,r===l):2!==n||(this.onEnd(l),!(i.avail_out=0))},p.prototype.onData=function(e){this.chunks.push(e)},p.prototype.onEnd=function(e){e===l&&("string"===this.options.to?this.result=this.chunks.join(""):this.result=o.flattenChunks(this.chunks)),this.chunks=[],this.err=e,this.msg=this.strm.msg},r.Deflate=p,r.deflate=n,r.deflateRaw=function(e,t){return(t=t||{}).raw=!0,n(e,t)},r.gzip=function(e,t){return(t=t||{}).gzip=!0,n(e,t)}},{"./utils/common":41,"./utils/strings":42,"./zlib/deflate":46,"./zlib/messages":51,"./zlib/zstream":53}],40:[function(e,t,r){"use strict";var c=e("./zlib/inflate"),d=e("./utils/common"),p=e("./utils/strings"),m=e("./zlib/constants"),n=e("./zlib/messages"),i=e("./zlib/zstream"),s=e("./zlib/gzheader"),_=Object.prototype.toString;function a(e){if(!(this instanceof a))return new a(e);this.options=d.assign({chunkSize:16384,windowBits:0,to:""},e||{});var t=this.options;t.raw&&0<=t.windowBits&&t.windowBits<16&&(t.windowBits=-t.windowBits,0===t.windowBits&&(t.windowBits=-15)),!(0<=t.windowBits&&t.windowBits<16)||e&&e.windowBits||(t.windowBits+=32),15<t.windowBits&&t.windowBits<48&&0==(15&t.windowBits)&&(t.windowBits|=15),this.err=0,this.msg="",this.ended=!1,this.chunks=[],this.strm=new i,this.strm.avail_out=0;var r=c.inflateInit2(this.strm,t.windowBits);if(r!==m.Z_OK)throw new Error(n[r]);this.header=new s,c.inflateGetHeader(this.strm,this.header)}function o(e,t){var r=new a(t);if(r.push(e,!0),r.err)throw r.msg||n[r.err];return r.result}a.prototype.push=function(e,t){var r,n,i,s,a,o,h=this.strm,u=this.options.chunkSize,l=this.options.dictionary,f=!1;if(this.ended)return!1;n=t===~~t?t:!0===t?m.Z_FINISH:m.Z_NO_FLUSH,"string"==typeof e?h.input=p.binstring2buf(e):"[object ArrayBuffer]"===_.call(e)?h.input=new Uint8Array(e):h.input=e,h.next_in=0,h.avail_in=h.input.length;do{if(0===h.avail_out&&(h.output=new d.Buf8(u),h.next_out=0,h.avail_out=u),(r=c.inflate(h,m.Z_NO_FLUSH))===m.Z_NEED_DICT&&l&&(o="string"==typeof l?p.string2buf(l):"[object ArrayBuffer]"===_.call(l)?new Uint8Array(l):l,r=c.inflateSetDictionary(this.strm,o)),r===m.Z_BUF_ERROR&&!0===f&&(r=m.Z_OK,f=!1),r!==m.Z_STREAM_END&&r!==m.Z_OK)return this.onEnd(r),!(this.ended=!0);h.next_out&&(0!==h.avail_out&&r!==m.Z_STREAM_END&&(0!==h.avail_in||n!==m.Z_FINISH&&n!==m.Z_SYNC_FLUSH)||("string"===this.options.to?(i=p.utf8border(h.output,h.next_out),s=h.next_out-i,a=p.buf2string(h.output,i),h.next_out=s,h.avail_out=u-s,s&&d.arraySet(h.output,h.output,i,s,0),this.onData(a)):this.onData(d.shrinkBuf(h.output,h.next_out)))),0===h.avail_in&&0===h.avail_out&&(f=!0)}while((0<h.avail_in||0===h.avail_out)&&r!==m.Z_STREAM_END);return r===m.Z_STREAM_END&&(n=m.Z_FINISH),n===m.Z_FINISH?(r=c.inflateEnd(this.strm),this.onEnd(r),this.ended=!0,r===m.Z_OK):n!==m.Z_SYNC_FLUSH||(this.onEnd(m.Z_OK),!(h.avail_out=0))},a.prototype.onData=function(e){this.chunks.push(e)},a.prototype.onEnd=function(e){e===m.Z_OK&&("string"===this.options.to?this.result=this.chunks.join(""):this.result=d.flattenChunks(this.chunks)),this.chunks=[],this.err=e,this.msg=this.strm.msg},r.Inflate=a,r.inflate=o,r.inflateRaw=function(e,t){return(t=t||{}).raw=!0,o(e,t)},r.ungzip=o},{"./utils/common":41,"./utils/strings":42,"./zlib/constants":44,"./zlib/gzheader":47,"./zlib/inflate":49,"./zlib/messages":51,"./zlib/zstream":53}],41:[function(e,t,r){"use strict";var n="undefined"!=typeof Uint8Array&&"undefined"!=typeof Uint16Array&&"undefined"!=typeof Int32Array;r.assign=function(e){for(var t=Array.prototype.slice.call(arguments,1);t.length;){var r=t.shift();if(r){if("object"!=typeof r)throw new TypeError(r+"must be non-object");for(var n in r)r.hasOwnProperty(n)&&(e[n]=r[n])}}return e},r.shrinkBuf=function(e,t){return e.length===t?e:e.subarray?e.subarray(0,t):(e.length=t,e)};var i={arraySet:function(e,t,r,n,i){if(t.subarray&&e.subarray)e.set(t.subarray(r,r+n),i);else for(var s=0;s<n;s++)e[i+s]=t[r+s]},flattenChunks:function(e){var t,r,n,i,s,a;for(t=n=0,r=e.length;t<r;t++)n+=e[t].length;for(a=new Uint8Array(n),t=i=0,r=e.length;t<r;t++)s=e[t],a.set(s,i),i+=s.length;return a}},s={arraySet:function(e,t,r,n,i){for(var s=0;s<n;s++)e[i+s]=t[r+s]},flattenChunks:function(e){return[].concat.apply([],e)}};r.setTyped=function(e){e?(r.Buf8=Uint8Array,r.Buf16=Uint16Array,r.Buf32=Int32Array,r.assign(r,i)):(r.Buf8=Array,r.Buf16=Array,r.Buf32=Array,r.assign(r,s))},r.setTyped(n)},{}],42:[function(e,t,r){"use strict";var h=e("./common"),i=!0,s=!0;try{String.fromCharCode.apply(null,[0])}catch(e){i=!1}try{String.fromCharCode.apply(null,new Uint8Array(1))}catch(e){s=!1}for(var u=new h.Buf8(256),n=0;n<256;n++)u[n]=252<=n?6:248<=n?5:240<=n?4:224<=n?3:192<=n?2:1;function l(e,t){if(t<65537&&(e.subarray&&s||!e.subarray&&i))return String.fromCharCode.apply(null,h.shrinkBuf(e,t));for(var r="",n=0;n<t;n++)r+=String.fromCharCode(e[n]);return r}u[254]=u[254]=1,r.string2buf=function(e){var t,r,n,i,s,a=e.length,o=0;for(i=0;i<a;i++)55296==(64512&(r=e.charCodeAt(i)))&&i+1<a&&56320==(64512&(n=e.charCodeAt(i+1)))&&(r=65536+(r-55296<<10)+(n-56320),i++),o+=r<128?1:r<2048?2:r<65536?3:4;for(t=new h.Buf8(o),i=s=0;s<o;i++)55296==(64512&(r=e.charCodeAt(i)))&&i+1<a&&56320==(64512&(n=e.charCodeAt(i+1)))&&(r=65536+(r-55296<<10)+(n-56320),i++),r<128?t[s++]=r:(r<2048?t[s++]=192|r>>>6:(r<65536?t[s++]=224|r>>>12:(t[s++]=240|r>>>18,t[s++]=128|r>>>12&63),t[s++]=128|r>>>6&63),t[s++]=128|63&r);return t},r.buf2binstring=function(e){return l(e,e.length)},r.binstring2buf=function(e){for(var t=new h.Buf8(e.length),r=0,n=t.length;r<n;r++)t[r]=e.charCodeAt(r);return t},r.buf2string=function(e,t){var r,n,i,s,a=t||e.length,o=new Array(2*a);for(r=n=0;r<a;)if((i=e[r++])<128)o[n++]=i;else if(4<(s=u[i]))o[n++]=65533,r+=s-1;else{for(i&=2===s?31:3===s?15:7;1<s&&r<a;)i=i<<6|63&e[r++],s--;1<s?o[n++]=65533:i<65536?o[n++]=i:(i-=65536,o[n++]=55296|i>>10&1023,o[n++]=56320|1023&i)}return l(o,n)},r.utf8border=function(e,t){var r;for((t=t||e.length)>e.length&&(t=e.length),r=t-1;0<=r&&128==(192&e[r]);)r--;return r<0?t:0===r?t:r+u[e[r]]>t?r:t}},{"./common":41}],43:[function(e,t,r){"use strict";t.exports=function(e,t,r,n){for(var i=65535&e|0,s=e>>>16&65535|0,a=0;0!==r;){for(r-=a=2e3<r?2e3:r;s=s+(i=i+t[n++]|0)|0,--a;);i%=65521,s%=65521}return i|s<<16|0}},{}],44:[function(e,t,r){"use strict";t.exports={Z_NO_FLUSH:0,Z_PARTIAL_FLUSH:1,Z_SYNC_FLUSH:2,Z_FULL_FLUSH:3,Z_FINISH:4,Z_BLOCK:5,Z_TREES:6,Z_OK:0,Z_STREAM_END:1,Z_NEED_DICT:2,Z_ERRNO:-1,Z_STREAM_ERROR:-2,Z_DATA_ERROR:-3,Z_BUF_ERROR:-5,Z_NO_COMPRESSION:0,Z_BEST_SPEED:1,Z_BEST_COMPRESSION:9,Z_DEFAULT_COMPRESSION:-1,Z_FILTERED:1,Z_HUFFMAN_ONLY:2,Z_RLE:3,Z_FIXED:4,Z_DEFAULT_STRATEGY:0,Z_BINARY:0,Z_TEXT:1,Z_UNKNOWN:2,Z_DEFLATED:8}},{}],45:[function(e,t,r){"use strict";var o=function(){for(var e,t=[],r=0;r<256;r++){e=r;for(var n=0;n<8;n++)e=1&e?3988292384^e>>>1:e>>>1;t[r]=e}return t}();t.exports=function(e,t,r,n){var i=o,s=n+r;e^=-1;for(var a=n;a<s;a++)e=e>>>8^i[255&(e^t[a])];return-1^e}},{}],46:[function(e,t,r){"use strict";var h,c=e("../utils/common"),u=e("./trees"),d=e("./adler32"),p=e("./crc32"),n=e("./messages"),l=0,f=4,m=0,_=-2,g=-1,b=4,i=2,v=8,y=9,s=286,a=30,o=19,w=2*s+1,k=15,x=3,S=258,z=S+x+1,C=42,E=113,A=1,I=2,O=3,B=4;function R(e,t){return e.msg=n[t],t}function T(e){return(e<<1)-(4<e?9:0)}function D(e){for(var t=e.length;0<=--t;)e[t]=0}function F(e){var t=e.state,r=t.pending;r>e.avail_out&&(r=e.avail_out),0!==r&&(c.arraySet(e.output,t.pending_buf,t.pending_out,r,e.next_out),e.next_out+=r,t.pending_out+=r,e.total_out+=r,e.avail_out-=r,t.pending-=r,0===t.pending&&(t.pending_out=0))}function N(e,t){u._tr_flush_block(e,0<=e.block_start?e.block_start:-1,e.strstart-e.block_start,t),e.block_start=e.strstart,F(e.strm)}function U(e,t){e.pending_buf[e.pending++]=t}function P(e,t){e.pending_buf[e.pending++]=t>>>8&255,e.pending_buf[e.pending++]=255&t}function L(e,t){var r,n,i=e.max_chain_length,s=e.strstart,a=e.prev_length,o=e.nice_match,h=e.strstart>e.w_size-z?e.strstart-(e.w_size-z):0,u=e.window,l=e.w_mask,f=e.prev,c=e.strstart+S,d=u[s+a-1],p=u[s+a];e.prev_length>=e.good_match&&(i>>=2),o>e.lookahead&&(o=e.lookahead);do{if(u[(r=t)+a]===p&&u[r+a-1]===d&&u[r]===u[s]&&u[++r]===u[s+1]){s+=2,r++;do{}while(u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&u[++s]===u[++r]&&s<c);if(n=S-(c-s),s=c-S,a<n){if(e.match_start=t,o<=(a=n))break;d=u[s+a-1],p=u[s+a]}}}while((t=f[t&l])>h&&0!=--i);return a<=e.lookahead?a:e.lookahead}function j(e){var t,r,n,i,s,a,o,h,u,l,f=e.w_size;do{if(i=e.window_size-e.lookahead-e.strstart,e.strstart>=f+(f-z)){for(c.arraySet(e.window,e.window,f,f,0),e.match_start-=f,e.strstart-=f,e.block_start-=f,t=r=e.hash_size;n=e.head[--t],e.head[t]=f<=n?n-f:0,--r;);for(t=r=f;n=e.prev[--t],e.prev[t]=f<=n?n-f:0,--r;);i+=f}if(0===e.strm.avail_in)break;if(a=e.strm,o=e.window,h=e.strstart+e.lookahead,u=i,l=void 0,l=a.avail_in,u<l&&(l=u),r=0===l?0:(a.avail_in-=l,c.arraySet(o,a.input,a.next_in,l,h),1===a.state.wrap?a.adler=d(a.adler,o,l,h):2===a.state.wrap&&(a.adler=p(a.adler,o,l,h)),a.next_in+=l,a.total_in+=l,l),e.lookahead+=r,e.lookahead+e.insert>=x)for(s=e.strstart-e.insert,e.ins_h=e.window[s],e.ins_h=(e.ins_h<<e.hash_shift^e.window[s+1])&e.hash_mask;e.insert&&(e.ins_h=(e.ins_h<<e.hash_shift^e.window[s+x-1])&e.hash_mask,e.prev[s&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=s,s++,e.insert--,!(e.lookahead+e.insert<x)););}while(e.lookahead<z&&0!==e.strm.avail_in)}function Z(e,t){for(var r,n;;){if(e.lookahead<z){if(j(e),e.lookahead<z&&t===l)return A;if(0===e.lookahead)break}if(r=0,e.lookahead>=x&&(e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+x-1])&e.hash_mask,r=e.prev[e.strstart&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=e.strstart),0!==r&&e.strstart-r<=e.w_size-z&&(e.match_length=L(e,r)),e.match_length>=x)if(n=u._tr_tally(e,e.strstart-e.match_start,e.match_length-x),e.lookahead-=e.match_length,e.match_length<=e.max_lazy_match&&e.lookahead>=x){for(e.match_length--;e.strstart++,e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+x-1])&e.hash_mask,r=e.prev[e.strstart&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=e.strstart,0!=--e.match_length;);e.strstart++}else e.strstart+=e.match_length,e.match_length=0,e.ins_h=e.window[e.strstart],e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+1])&e.hash_mask;else n=u._tr_tally(e,0,e.window[e.strstart]),e.lookahead--,e.strstart++;if(n&&(N(e,!1),0===e.strm.avail_out))return A}return e.insert=e.strstart<x-1?e.strstart:x-1,t===f?(N(e,!0),0===e.strm.avail_out?O:B):e.last_lit&&(N(e,!1),0===e.strm.avail_out)?A:I}function W(e,t){for(var r,n,i;;){if(e.lookahead<z){if(j(e),e.lookahead<z&&t===l)return A;if(0===e.lookahead)break}if(r=0,e.lookahead>=x&&(e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+x-1])&e.hash_mask,r=e.prev[e.strstart&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=e.strstart),e.prev_length=e.match_length,e.prev_match=e.match_start,e.match_length=x-1,0!==r&&e.prev_length<e.max_lazy_match&&e.strstart-r<=e.w_size-z&&(e.match_length=L(e,r),e.match_length<=5&&(1===e.strategy||e.match_length===x&&4096<e.strstart-e.match_start)&&(e.match_length=x-1)),e.prev_length>=x&&e.match_length<=e.prev_length){for(i=e.strstart+e.lookahead-x,n=u._tr_tally(e,e.strstart-1-e.prev_match,e.prev_length-x),e.lookahead-=e.prev_length-1,e.prev_length-=2;++e.strstart<=i&&(e.ins_h=(e.ins_h<<e.hash_shift^e.window[e.strstart+x-1])&e.hash_mask,r=e.prev[e.strstart&e.w_mask]=e.head[e.ins_h],e.head[e.ins_h]=e.strstart),0!=--e.prev_length;);if(e.match_available=0,e.match_length=x-1,e.strstart++,n&&(N(e,!1),0===e.strm.avail_out))return A}else if(e.match_available){if((n=u._tr_tally(e,0,e.window[e.strstart-1]))&&N(e,!1),e.strstart++,e.lookahead--,0===e.strm.avail_out)return A}else e.match_available=1,e.strstart++,e.lookahead--}return e.match_available&&(n=u._tr_tally(e,0,e.window[e.strstart-1]),e.match_available=0),e.insert=e.strstart<x-1?e.strstart:x-1,t===f?(N(e,!0),0===e.strm.avail_out?O:B):e.last_lit&&(N(e,!1),0===e.strm.avail_out)?A:I}function M(e,t,r,n,i){this.good_length=e,this.max_lazy=t,this.nice_length=r,this.max_chain=n,this.func=i}function H(){this.strm=null,this.status=0,this.pending_buf=null,this.pending_buf_size=0,this.pending_out=0,this.pending=0,this.wrap=0,this.gzhead=null,this.gzindex=0,this.method=v,this.last_flush=-1,this.w_size=0,this.w_bits=0,this.w_mask=0,this.window=null,this.window_size=0,this.prev=null,this.head=null,this.ins_h=0,this.hash_size=0,this.hash_bits=0,this.hash_mask=0,this.hash_shift=0,this.block_start=0,this.match_length=0,this.prev_match=0,this.match_available=0,this.strstart=0,this.match_start=0,this.lookahead=0,this.prev_length=0,this.max_chain_length=0,this.max_lazy_match=0,this.level=0,this.strategy=0,this.good_match=0,this.nice_match=0,this.dyn_ltree=new c.Buf16(2*w),this.dyn_dtree=new c.Buf16(2*(2*a+1)),this.bl_tree=new c.Buf16(2*(2*o+1)),D(this.dyn_ltree),D(this.dyn_dtree),D(this.bl_tree),this.l_desc=null,this.d_desc=null,this.bl_desc=null,this.bl_count=new c.Buf16(k+1),this.heap=new c.Buf16(2*s+1),D(this.heap),this.heap_len=0,this.heap_max=0,this.depth=new c.Buf16(2*s+1),D(this.depth),this.l_buf=0,this.lit_bufsize=0,this.last_lit=0,this.d_buf=0,this.opt_len=0,this.static_len=0,this.matches=0,this.insert=0,this.bi_buf=0,this.bi_valid=0}function G(e){var t;return e&&e.state?(e.total_in=e.total_out=0,e.data_type=i,(t=e.state).pending=0,t.pending_out=0,t.wrap<0&&(t.wrap=-t.wrap),t.status=t.wrap?C:E,e.adler=2===t.wrap?0:1,t.last_flush=l,u._tr_init(t),m):R(e,_)}function K(e){var t=G(e);return t===m&&function(e){e.window_size=2*e.w_size,D(e.head),e.max_lazy_match=h[e.level].max_lazy,e.good_match=h[e.level].good_length,e.nice_match=h[e.level].nice_length,e.max_chain_length=h[e.level].max_chain,e.strstart=0,e.block_start=0,e.lookahead=0,e.insert=0,e.match_length=e.prev_length=x-1,e.match_available=0,e.ins_h=0}(e.state),t}function Y(e,t,r,n,i,s){if(!e)return _;var a=1;if(t===g&&(t=6),n<0?(a=0,n=-n):15<n&&(a=2,n-=16),i<1||y<i||r!==v||n<8||15<n||t<0||9<t||s<0||b<s)return R(e,_);8===n&&(n=9);var o=new H;return(e.state=o).strm=e,o.wrap=a,o.gzhead=null,o.w_bits=n,o.w_size=1<<o.w_bits,o.w_mask=o.w_size-1,o.hash_bits=i+7,o.hash_size=1<<o.hash_bits,o.hash_mask=o.hash_size-1,o.hash_shift=~~((o.hash_bits+x-1)/x),o.window=new c.Buf8(2*o.w_size),o.head=new c.Buf16(o.hash_size),o.prev=new c.Buf16(o.w_size),o.lit_bufsize=1<<i+6,o.pending_buf_size=4*o.lit_bufsize,o.pending_buf=new c.Buf8(o.pending_buf_size),o.d_buf=1*o.lit_bufsize,o.l_buf=3*o.lit_bufsize,o.level=t,o.strategy=s,o.method=r,K(e)}h=[new M(0,0,0,0,function(e,t){var r=65535;for(r>e.pending_buf_size-5&&(r=e.pending_buf_size-5);;){if(e.lookahead<=1){if(j(e),0===e.lookahead&&t===l)return A;if(0===e.lookahead)break}e.strstart+=e.lookahead,e.lookahead=0;var n=e.block_start+r;if((0===e.strstart||e.strstart>=n)&&(e.lookahead=e.strstart-n,e.strstart=n,N(e,!1),0===e.strm.avail_out))return A;if(e.strstart-e.block_start>=e.w_size-z&&(N(e,!1),0===e.strm.avail_out))return A}return e.insert=0,t===f?(N(e,!0),0===e.strm.avail_out?O:B):(e.strstart>e.block_start&&(N(e,!1),e.strm.avail_out),A)}),new M(4,4,8,4,Z),new M(4,5,16,8,Z),new M(4,6,32,32,Z),new M(4,4,16,16,W),new M(8,16,32,32,W),new M(8,16,128,128,W),new M(8,32,128,256,W),new M(32,128,258,1024,W),new M(32,258,258,4096,W)],r.deflateInit=function(e,t){return Y(e,t,v,15,8,0)},r.deflateInit2=Y,r.deflateReset=K,r.deflateResetKeep=G,r.deflateSetHeader=function(e,t){return e&&e.state?2!==e.state.wrap?_:(e.state.gzhead=t,m):_},r.deflate=function(e,t){var r,n,i,s;if(!e||!e.state||5<t||t<0)return e?R(e,_):_;if(n=e.state,!e.output||!e.input&&0!==e.avail_in||666===n.status&&t!==f)return R(e,0===e.avail_out?-5:_);if(n.strm=e,r=n.last_flush,n.last_flush=t,n.status===C)if(2===n.wrap)e.adler=0,U(n,31),U(n,139),U(n,8),n.gzhead?(U(n,(n.gzhead.text?1:0)+(n.gzhead.hcrc?2:0)+(n.gzhead.extra?4:0)+(n.gzhead.name?8:0)+(n.gzhead.comment?16:0)),U(n,255&n.gzhead.time),U(n,n.gzhead.time>>8&255),U(n,n.gzhead.time>>16&255),U(n,n.gzhead.time>>24&255),U(n,9===n.level?2:2<=n.strategy||n.level<2?4:0),U(n,255&n.gzhead.os),n.gzhead.extra&&n.gzhead.extra.length&&(U(n,255&n.gzhead.extra.length),U(n,n.gzhead.extra.length>>8&255)),n.gzhead.hcrc&&(e.adler=p(e.adler,n.pending_buf,n.pending,0)),n.gzindex=0,n.status=69):(U(n,0),U(n,0),U(n,0),U(n,0),U(n,0),U(n,9===n.level?2:2<=n.strategy||n.level<2?4:0),U(n,3),n.status=E);else{var a=v+(n.w_bits-8<<4)<<8;a|=(2<=n.strategy||n.level<2?0:n.level<6?1:6===n.level?2:3)<<6,0!==n.strstart&&(a|=32),a+=31-a%31,n.status=E,P(n,a),0!==n.strstart&&(P(n,e.adler>>>16),P(n,65535&e.adler)),e.adler=1}if(69===n.status)if(n.gzhead.extra){for(i=n.pending;n.gzindex<(65535&n.gzhead.extra.length)&&(n.pending!==n.pending_buf_size||(n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),F(e),i=n.pending,n.pending!==n.pending_buf_size));)U(n,255&n.gzhead.extra[n.gzindex]),n.gzindex++;n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),n.gzindex===n.gzhead.extra.length&&(n.gzindex=0,n.status=73)}else n.status=73;if(73===n.status)if(n.gzhead.name){i=n.pending;do{if(n.pending===n.pending_buf_size&&(n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),F(e),i=n.pending,n.pending===n.pending_buf_size)){s=1;break}s=n.gzindex<n.gzhead.name.length?255&n.gzhead.name.charCodeAt(n.gzindex++):0,U(n,s)}while(0!==s);n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),0===s&&(n.gzindex=0,n.status=91)}else n.status=91;if(91===n.status)if(n.gzhead.comment){i=n.pending;do{if(n.pending===n.pending_buf_size&&(n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),F(e),i=n.pending,n.pending===n.pending_buf_size)){s=1;break}s=n.gzindex<n.gzhead.comment.length?255&n.gzhead.comment.charCodeAt(n.gzindex++):0,U(n,s)}while(0!==s);n.gzhead.hcrc&&n.pending>i&&(e.adler=p(e.adler,n.pending_buf,n.pending-i,i)),0===s&&(n.status=103)}else n.status=103;if(103===n.status&&(n.gzhead.hcrc?(n.pending+2>n.pending_buf_size&&F(e),n.pending+2<=n.pending_buf_size&&(U(n,255&e.adler),U(n,e.adler>>8&255),e.adler=0,n.status=E)):n.status=E),0!==n.pending){if(F(e),0===e.avail_out)return n.last_flush=-1,m}else if(0===e.avail_in&&T(t)<=T(r)&&t!==f)return R(e,-5);if(666===n.status&&0!==e.avail_in)return R(e,-5);if(0!==e.avail_in||0!==n.lookahead||t!==l&&666!==n.status){var o=2===n.strategy?function(e,t){for(var r;;){if(0===e.lookahead&&(j(e),0===e.lookahead)){if(t===l)return A;break}if(e.match_length=0,r=u._tr_tally(e,0,e.window[e.strstart]),e.lookahead--,e.strstart++,r&&(N(e,!1),0===e.strm.avail_out))return A}return e.insert=0,t===f?(N(e,!0),0===e.strm.avail_out?O:B):e.last_lit&&(N(e,!1),0===e.strm.avail_out)?A:I}(n,t):3===n.strategy?function(e,t){for(var r,n,i,s,a=e.window;;){if(e.lookahead<=S){if(j(e),e.lookahead<=S&&t===l)return A;if(0===e.lookahead)break}if(e.match_length=0,e.lookahead>=x&&0<e.strstart&&(n=a[i=e.strstart-1])===a[++i]&&n===a[++i]&&n===a[++i]){s=e.strstart+S;do{}while(n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&n===a[++i]&&i<s);e.match_length=S-(s-i),e.match_length>e.lookahead&&(e.match_length=e.lookahead)}if(e.match_length>=x?(r=u._tr_tally(e,1,e.match_length-x),e.lookahead-=e.match_length,e.strstart+=e.match_length,e.match_length=0):(r=u._tr_tally(e,0,e.window[e.strstart]),e.lookahead--,e.strstart++),r&&(N(e,!1),0===e.strm.avail_out))return A}return e.insert=0,t===f?(N(e,!0),0===e.strm.avail_out?O:B):e.last_lit&&(N(e,!1),0===e.strm.avail_out)?A:I}(n,t):h[n.level].func(n,t);if(o!==O&&o!==B||(n.status=666),o===A||o===O)return 0===e.avail_out&&(n.last_flush=-1),m;if(o===I&&(1===t?u._tr_align(n):5!==t&&(u._tr_stored_block(n,0,0,!1),3===t&&(D(n.head),0===n.lookahead&&(n.strstart=0,n.block_start=0,n.insert=0))),F(e),0===e.avail_out))return n.last_flush=-1,m}return t!==f?m:n.wrap<=0?1:(2===n.wrap?(U(n,255&e.adler),U(n,e.adler>>8&255),U(n,e.adler>>16&255),U(n,e.adler>>24&255),U(n,255&e.total_in),U(n,e.total_in>>8&255),U(n,e.total_in>>16&255),U(n,e.total_in>>24&255)):(P(n,e.adler>>>16),P(n,65535&e.adler)),F(e),0<n.wrap&&(n.wrap=-n.wrap),0!==n.pending?m:1)},r.deflateEnd=function(e){var t;return e&&e.state?(t=e.state.status)!==C&&69!==t&&73!==t&&91!==t&&103!==t&&t!==E&&666!==t?R(e,_):(e.state=null,t===E?R(e,-3):m):_},r.deflateSetDictionary=function(e,t){var r,n,i,s,a,o,h,u,l=t.length;if(!e||!e.state)return _;if(2===(s=(r=e.state).wrap)||1===s&&r.status!==C||r.lookahead)return _;for(1===s&&(e.adler=d(e.adler,t,l,0)),r.wrap=0,l>=r.w_size&&(0===s&&(D(r.head),r.strstart=0,r.block_start=0,r.insert=0),u=new c.Buf8(r.w_size),c.arraySet(u,t,l-r.w_size,r.w_size,0),t=u,l=r.w_size),a=e.avail_in,o=e.next_in,h=e.input,e.avail_in=l,e.next_in=0,e.input=t,j(r);r.lookahead>=x;){for(n=r.strstart,i=r.lookahead-(x-1);r.ins_h=(r.ins_h<<r.hash_shift^r.window[n+x-1])&r.hash_mask,r.prev[n&r.w_mask]=r.head[r.ins_h],r.head[r.ins_h]=n,n++,--i;);r.strstart=n,r.lookahead=x-1,j(r)}return r.strstart+=r.lookahead,r.block_start=r.strstart,r.insert=r.lookahead,r.lookahead=0,r.match_length=r.prev_length=x-1,r.match_available=0,e.next_in=o,e.input=h,e.avail_in=a,r.wrap=s,m},r.deflateInfo="pako deflate (from Nodeca project)"},{"../utils/common":41,"./adler32":43,"./crc32":45,"./messages":51,"./trees":52}],47:[function(e,t,r){"use strict";t.exports=function(){this.text=0,this.time=0,this.xflags=0,this.os=0,this.extra=null,this.extra_len=0,this.name="",this.comment="",this.hcrc=0,this.done=!1}},{}],48:[function(e,t,r){"use strict";t.exports=function(e,t){var r,n,i,s,a,o,h,u,l,f,c,d,p,m,_,g,b,v,y,w,k,x,S,z,C;r=e.state,n=e.next_in,z=e.input,i=n+(e.avail_in-5),s=e.next_out,C=e.output,a=s-(t-e.avail_out),o=s+(e.avail_out-257),h=r.dmax,u=r.wsize,l=r.whave,f=r.wnext,c=r.window,d=r.hold,p=r.bits,m=r.lencode,_=r.distcode,g=(1<<r.lenbits)-1,b=(1<<r.distbits)-1;e:do{p<15&&(d+=z[n++]<<p,p+=8,d+=z[n++]<<p,p+=8),v=m[d&g];t:for(;;){if(d>>>=y=v>>>24,p-=y,0===(y=v>>>16&255))C[s++]=65535&v;else{if(!(16&y)){if(0==(64&y)){v=m[(65535&v)+(d&(1<<y)-1)];continue t}if(32&y){r.mode=12;break e}e.msg="invalid literal/length code",r.mode=30;break e}w=65535&v,(y&=15)&&(p<y&&(d+=z[n++]<<p,p+=8),w+=d&(1<<y)-1,d>>>=y,p-=y),p<15&&(d+=z[n++]<<p,p+=8,d+=z[n++]<<p,p+=8),v=_[d&b];r:for(;;){if(d>>>=y=v>>>24,p-=y,!(16&(y=v>>>16&255))){if(0==(64&y)){v=_[(65535&v)+(d&(1<<y)-1)];continue r}e.msg="invalid distance code",r.mode=30;break e}if(k=65535&v,p<(y&=15)&&(d+=z[n++]<<p,(p+=8)<y&&(d+=z[n++]<<p,p+=8)),h<(k+=d&(1<<y)-1)){e.msg="invalid distance too far back",r.mode=30;break e}if(d>>>=y,p-=y,(y=s-a)<k){if(l<(y=k-y)&&r.sane){e.msg="invalid distance too far back",r.mode=30;break e}if(S=c,(x=0)===f){if(x+=u-y,y<w){for(w-=y;C[s++]=c[x++],--y;);x=s-k,S=C}}else if(f<y){if(x+=u+f-y,(y-=f)<w){for(w-=y;C[s++]=c[x++],--y;);if(x=0,f<w){for(w-=y=f;C[s++]=c[x++],--y;);x=s-k,S=C}}}else if(x+=f-y,y<w){for(w-=y;C[s++]=c[x++],--y;);x=s-k,S=C}for(;2<w;)C[s++]=S[x++],C[s++]=S[x++],C[s++]=S[x++],w-=3;w&&(C[s++]=S[x++],1<w&&(C[s++]=S[x++]))}else{for(x=s-k;C[s++]=C[x++],C[s++]=C[x++],C[s++]=C[x++],2<(w-=3););w&&(C[s++]=C[x++],1<w&&(C[s++]=C[x++]))}break}}break}}while(n<i&&s<o);n-=w=p>>3,d&=(1<<(p-=w<<3))-1,e.next_in=n,e.next_out=s,e.avail_in=n<i?i-n+5:5-(n-i),e.avail_out=s<o?o-s+257:257-(s-o),r.hold=d,r.bits=p}},{}],49:[function(e,t,r){"use strict";var I=e("../utils/common"),O=e("./adler32"),B=e("./crc32"),R=e("./inffast"),T=e("./inftrees"),D=1,F=2,N=0,U=-2,P=1,n=852,i=592;function L(e){return(e>>>24&255)+(e>>>8&65280)+((65280&e)<<8)+((255&e)<<24)}function s(){this.mode=0,this.last=!1,this.wrap=0,this.havedict=!1,this.flags=0,this.dmax=0,this.check=0,this.total=0,this.head=null,this.wbits=0,this.wsize=0,this.whave=0,this.wnext=0,this.window=null,this.hold=0,this.bits=0,this.length=0,this.offset=0,this.extra=0,this.lencode=null,this.distcode=null,this.lenbits=0,this.distbits=0,this.ncode=0,this.nlen=0,this.ndist=0,this.have=0,this.next=null,this.lens=new I.Buf16(320),this.work=new I.Buf16(288),this.lendyn=null,this.distdyn=null,this.sane=0,this.back=0,this.was=0}function a(e){var t;return e&&e.state?(t=e.state,e.total_in=e.total_out=t.total=0,e.msg="",t.wrap&&(e.adler=1&t.wrap),t.mode=P,t.last=0,t.havedict=0,t.dmax=32768,t.head=null,t.hold=0,t.bits=0,t.lencode=t.lendyn=new I.Buf32(n),t.distcode=t.distdyn=new I.Buf32(i),t.sane=1,t.back=-1,N):U}function o(e){var t;return e&&e.state?((t=e.state).wsize=0,t.whave=0,t.wnext=0,a(e)):U}function h(e,t){var r,n;return e&&e.state?(n=e.state,t<0?(r=0,t=-t):(r=1+(t>>4),t<48&&(t&=15)),t&&(t<8||15<t)?U:(null!==n.window&&n.wbits!==t&&(n.window=null),n.wrap=r,n.wbits=t,o(e))):U}function u(e,t){var r,n;return e?(n=new s,(e.state=n).window=null,(r=h(e,t))!==N&&(e.state=null),r):U}var l,f,c=!0;function j(e){if(c){var t;for(l=new I.Buf32(512),f=new I.Buf32(32),t=0;t<144;)e.lens[t++]=8;for(;t<256;)e.lens[t++]=9;for(;t<280;)e.lens[t++]=7;for(;t<288;)e.lens[t++]=8;for(T(D,e.lens,0,288,l,0,e.work,{bits:9}),t=0;t<32;)e.lens[t++]=5;T(F,e.lens,0,32,f,0,e.work,{bits:5}),c=!1}e.lencode=l,e.lenbits=9,e.distcode=f,e.distbits=5}function Z(e,t,r,n){var i,s=e.state;return null===s.window&&(s.wsize=1<<s.wbits,s.wnext=0,s.whave=0,s.window=new I.Buf8(s.wsize)),n>=s.wsize?(I.arraySet(s.window,t,r-s.wsize,s.wsize,0),s.wnext=0,s.whave=s.wsize):(n<(i=s.wsize-s.wnext)&&(i=n),I.arraySet(s.window,t,r-n,i,s.wnext),(n-=i)?(I.arraySet(s.window,t,r-n,n,0),s.wnext=n,s.whave=s.wsize):(s.wnext+=i,s.wnext===s.wsize&&(s.wnext=0),s.whave<s.wsize&&(s.whave+=i))),0}r.inflateReset=o,r.inflateReset2=h,r.inflateResetKeep=a,r.inflateInit=function(e){return u(e,15)},r.inflateInit2=u,r.inflate=function(e,t){var r,n,i,s,a,o,h,u,l,f,c,d,p,m,_,g,b,v,y,w,k,x,S,z,C=0,E=new I.Buf8(4),A=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];if(!e||!e.state||!e.output||!e.input&&0!==e.avail_in)return U;12===(r=e.state).mode&&(r.mode=13),a=e.next_out,i=e.output,h=e.avail_out,s=e.next_in,n=e.input,o=e.avail_in,u=r.hold,l=r.bits,f=o,c=h,x=N;e:for(;;)switch(r.mode){case P:if(0===r.wrap){r.mode=13;break}for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(2&r.wrap&&35615===u){E[r.check=0]=255&u,E[1]=u>>>8&255,r.check=B(r.check,E,2,0),l=u=0,r.mode=2;break}if(r.flags=0,r.head&&(r.head.done=!1),!(1&r.wrap)||(((255&u)<<8)+(u>>8))%31){e.msg="incorrect header check",r.mode=30;break}if(8!=(15&u)){e.msg="unknown compression method",r.mode=30;break}if(l-=4,k=8+(15&(u>>>=4)),0===r.wbits)r.wbits=k;else if(k>r.wbits){e.msg="invalid window size",r.mode=30;break}r.dmax=1<<k,e.adler=r.check=1,r.mode=512&u?10:12,l=u=0;break;case 2:for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(r.flags=u,8!=(255&r.flags)){e.msg="unknown compression method",r.mode=30;break}if(57344&r.flags){e.msg="unknown header flags set",r.mode=30;break}r.head&&(r.head.text=u>>8&1),512&r.flags&&(E[0]=255&u,E[1]=u>>>8&255,r.check=B(r.check,E,2,0)),l=u=0,r.mode=3;case 3:for(;l<32;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.head&&(r.head.time=u),512&r.flags&&(E[0]=255&u,E[1]=u>>>8&255,E[2]=u>>>16&255,E[3]=u>>>24&255,r.check=B(r.check,E,4,0)),l=u=0,r.mode=4;case 4:for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.head&&(r.head.xflags=255&u,r.head.os=u>>8),512&r.flags&&(E[0]=255&u,E[1]=u>>>8&255,r.check=B(r.check,E,2,0)),l=u=0,r.mode=5;case 5:if(1024&r.flags){for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.length=u,r.head&&(r.head.extra_len=u),512&r.flags&&(E[0]=255&u,E[1]=u>>>8&255,r.check=B(r.check,E,2,0)),l=u=0}else r.head&&(r.head.extra=null);r.mode=6;case 6:if(1024&r.flags&&(o<(d=r.length)&&(d=o),d&&(r.head&&(k=r.head.extra_len-r.length,r.head.extra||(r.head.extra=new Array(r.head.extra_len)),I.arraySet(r.head.extra,n,s,d,k)),512&r.flags&&(r.check=B(r.check,n,d,s)),o-=d,s+=d,r.length-=d),r.length))break e;r.length=0,r.mode=7;case 7:if(2048&r.flags){if(0===o)break e;for(d=0;k=n[s+d++],r.head&&k&&r.length<65536&&(r.head.name+=String.fromCharCode(k)),k&&d<o;);if(512&r.flags&&(r.check=B(r.check,n,d,s)),o-=d,s+=d,k)break e}else r.head&&(r.head.name=null);r.length=0,r.mode=8;case 8:if(4096&r.flags){if(0===o)break e;for(d=0;k=n[s+d++],r.head&&k&&r.length<65536&&(r.head.comment+=String.fromCharCode(k)),k&&d<o;);if(512&r.flags&&(r.check=B(r.check,n,d,s)),o-=d,s+=d,k)break e}else r.head&&(r.head.comment=null);r.mode=9;case 9:if(512&r.flags){for(;l<16;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(u!==(65535&r.check)){e.msg="header crc mismatch",r.mode=30;break}l=u=0}r.head&&(r.head.hcrc=r.flags>>9&1,r.head.done=!0),e.adler=r.check=0,r.mode=12;break;case 10:for(;l<32;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}e.adler=r.check=L(u),l=u=0,r.mode=11;case 11:if(0===r.havedict)return e.next_out=a,e.avail_out=h,e.next_in=s,e.avail_in=o,r.hold=u,r.bits=l,2;e.adler=r.check=1,r.mode=12;case 12:if(5===t||6===t)break e;case 13:if(r.last){u>>>=7&l,l-=7&l,r.mode=27;break}for(;l<3;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}switch(r.last=1&u,l-=1,3&(u>>>=1)){case 0:r.mode=14;break;case 1:if(j(r),r.mode=20,6!==t)break;u>>>=2,l-=2;break e;case 2:r.mode=17;break;case 3:e.msg="invalid block type",r.mode=30}u>>>=2,l-=2;break;case 14:for(u>>>=7&l,l-=7&l;l<32;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if((65535&u)!=(u>>>16^65535)){e.msg="invalid stored block lengths",r.mode=30;break}if(r.length=65535&u,l=u=0,r.mode=15,6===t)break e;case 15:r.mode=16;case 16:if(d=r.length){if(o<d&&(d=o),h<d&&(d=h),0===d)break e;I.arraySet(i,n,s,d,a),o-=d,s+=d,h-=d,a+=d,r.length-=d;break}r.mode=12;break;case 17:for(;l<14;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(r.nlen=257+(31&u),u>>>=5,l-=5,r.ndist=1+(31&u),u>>>=5,l-=5,r.ncode=4+(15&u),u>>>=4,l-=4,286<r.nlen||30<r.ndist){e.msg="too many length or distance symbols",r.mode=30;break}r.have=0,r.mode=18;case 18:for(;r.have<r.ncode;){for(;l<3;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.lens[A[r.have++]]=7&u,u>>>=3,l-=3}for(;r.have<19;)r.lens[A[r.have++]]=0;if(r.lencode=r.lendyn,r.lenbits=7,S={bits:r.lenbits},x=T(0,r.lens,0,19,r.lencode,0,r.work,S),r.lenbits=S.bits,x){e.msg="invalid code lengths set",r.mode=30;break}r.have=0,r.mode=19;case 19:for(;r.have<r.nlen+r.ndist;){for(;g=(C=r.lencode[u&(1<<r.lenbits)-1])>>>16&255,b=65535&C,!((_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(b<16)u>>>=_,l-=_,r.lens[r.have++]=b;else{if(16===b){for(z=_+2;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(u>>>=_,l-=_,0===r.have){e.msg="invalid bit length repeat",r.mode=30;break}k=r.lens[r.have-1],d=3+(3&u),u>>>=2,l-=2}else if(17===b){for(z=_+3;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}l-=_,k=0,d=3+(7&(u>>>=_)),u>>>=3,l-=3}else{for(z=_+7;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}l-=_,k=0,d=11+(127&(u>>>=_)),u>>>=7,l-=7}if(r.have+d>r.nlen+r.ndist){e.msg="invalid bit length repeat",r.mode=30;break}for(;d--;)r.lens[r.have++]=k}}if(30===r.mode)break;if(0===r.lens[256]){e.msg="invalid code -- missing end-of-block",r.mode=30;break}if(r.lenbits=9,S={bits:r.lenbits},x=T(D,r.lens,0,r.nlen,r.lencode,0,r.work,S),r.lenbits=S.bits,x){e.msg="invalid literal/lengths set",r.mode=30;break}if(r.distbits=6,r.distcode=r.distdyn,S={bits:r.distbits},x=T(F,r.lens,r.nlen,r.ndist,r.distcode,0,r.work,S),r.distbits=S.bits,x){e.msg="invalid distances set",r.mode=30;break}if(r.mode=20,6===t)break e;case 20:r.mode=21;case 21:if(6<=o&&258<=h){e.next_out=a,e.avail_out=h,e.next_in=s,e.avail_in=o,r.hold=u,r.bits=l,R(e,c),a=e.next_out,i=e.output,h=e.avail_out,s=e.next_in,n=e.input,o=e.avail_in,u=r.hold,l=r.bits,12===r.mode&&(r.back=-1);break}for(r.back=0;g=(C=r.lencode[u&(1<<r.lenbits)-1])>>>16&255,b=65535&C,!((_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(g&&0==(240&g)){for(v=_,y=g,w=b;g=(C=r.lencode[w+((u&(1<<v+y)-1)>>v)])>>>16&255,b=65535&C,!(v+(_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}u>>>=v,l-=v,r.back+=v}if(u>>>=_,l-=_,r.back+=_,r.length=b,0===g){r.mode=26;break}if(32&g){r.back=-1,r.mode=12;break}if(64&g){e.msg="invalid literal/length code",r.mode=30;break}r.extra=15&g,r.mode=22;case 22:if(r.extra){for(z=r.extra;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.length+=u&(1<<r.extra)-1,u>>>=r.extra,l-=r.extra,r.back+=r.extra}r.was=r.length,r.mode=23;case 23:for(;g=(C=r.distcode[u&(1<<r.distbits)-1])>>>16&255,b=65535&C,!((_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(0==(240&g)){for(v=_,y=g,w=b;g=(C=r.distcode[w+((u&(1<<v+y)-1)>>v)])>>>16&255,b=65535&C,!(v+(_=C>>>24)<=l);){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}u>>>=v,l-=v,r.back+=v}if(u>>>=_,l-=_,r.back+=_,64&g){e.msg="invalid distance code",r.mode=30;break}r.offset=b,r.extra=15&g,r.mode=24;case 24:if(r.extra){for(z=r.extra;l<z;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}r.offset+=u&(1<<r.extra)-1,u>>>=r.extra,l-=r.extra,r.back+=r.extra}if(r.offset>r.dmax){e.msg="invalid distance too far back",r.mode=30;break}r.mode=25;case 25:if(0===h)break e;if(d=c-h,r.offset>d){if((d=r.offset-d)>r.whave&&r.sane){e.msg="invalid distance too far back",r.mode=30;break}p=d>r.wnext?(d-=r.wnext,r.wsize-d):r.wnext-d,d>r.length&&(d=r.length),m=r.window}else m=i,p=a-r.offset,d=r.length;for(h<d&&(d=h),h-=d,r.length-=d;i[a++]=m[p++],--d;);0===r.length&&(r.mode=21);break;case 26:if(0===h)break e;i[a++]=r.length,h--,r.mode=21;break;case 27:if(r.wrap){for(;l<32;){if(0===o)break e;o--,u|=n[s++]<<l,l+=8}if(c-=h,e.total_out+=c,r.total+=c,c&&(e.adler=r.check=r.flags?B(r.check,i,c,a-c):O(r.check,i,c,a-c)),c=h,(r.flags?u:L(u))!==r.check){e.msg="incorrect data check",r.mode=30;break}l=u=0}r.mode=28;case 28:if(r.wrap&&r.flags){for(;l<32;){if(0===o)break e;o--,u+=n[s++]<<l,l+=8}if(u!==(4294967295&r.total)){e.msg="incorrect length check",r.mode=30;break}l=u=0}r.mode=29;case 29:x=1;break e;case 30:x=-3;break e;case 31:return-4;case 32:default:return U}return e.next_out=a,e.avail_out=h,e.next_in=s,e.avail_in=o,r.hold=u,r.bits=l,(r.wsize||c!==e.avail_out&&r.mode<30&&(r.mode<27||4!==t))&&Z(e,e.output,e.next_out,c-e.avail_out)?(r.mode=31,-4):(f-=e.avail_in,c-=e.avail_out,e.total_in+=f,e.total_out+=c,r.total+=c,r.wrap&&c&&(e.adler=r.check=r.flags?B(r.check,i,c,e.next_out-c):O(r.check,i,c,e.next_out-c)),e.data_type=r.bits+(r.last?64:0)+(12===r.mode?128:0)+(20===r.mode||15===r.mode?256:0),(0==f&&0===c||4===t)&&x===N&&(x=-5),x)},r.inflateEnd=function(e){if(!e||!e.state)return U;var t=e.state;return t.window&&(t.window=null),e.state=null,N},r.inflateGetHeader=function(e,t){var r;return e&&e.state?0==(2&(r=e.state).wrap)?U:((r.head=t).done=!1,N):U},r.inflateSetDictionary=function(e,t){var r,n=t.length;return e&&e.state?0!==(r=e.state).wrap&&11!==r.mode?U:11===r.mode&&O(1,t,n,0)!==r.check?-3:Z(e,t,n,n)?(r.mode=31,-4):(r.havedict=1,N):U},r.inflateInfo="pako inflate (from Nodeca project)"},{"../utils/common":41,"./adler32":43,"./crc32":45,"./inffast":48,"./inftrees":50}],50:[function(e,t,r){"use strict";var D=e("../utils/common"),F=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258,0,0],N=[16,16,16,16,16,16,16,16,17,17,17,17,18,18,18,18,19,19,19,19,20,20,20,20,21,21,21,21,16,72,78],U=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577,0,0],P=[16,16,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,64,64];t.exports=function(e,t,r,n,i,s,a,o){var h,u,l,f,c,d,p,m,_,g=o.bits,b=0,v=0,y=0,w=0,k=0,x=0,S=0,z=0,C=0,E=0,A=null,I=0,O=new D.Buf16(16),B=new D.Buf16(16),R=null,T=0;for(b=0;b<=15;b++)O[b]=0;for(v=0;v<n;v++)O[t[r+v]]++;for(k=g,w=15;1<=w&&0===O[w];w--);if(w<k&&(k=w),0===w)return i[s++]=20971520,i[s++]=20971520,o.bits=1,0;for(y=1;y<w&&0===O[y];y++);for(k<y&&(k=y),b=z=1;b<=15;b++)if(z<<=1,(z-=O[b])<0)return-1;if(0<z&&(0===e||1!==w))return-1;for(B[1]=0,b=1;b<15;b++)B[b+1]=B[b]+O[b];for(v=0;v<n;v++)0!==t[r+v]&&(a[B[t[r+v]]++]=v);if(d=0===e?(A=R=a,19):1===e?(A=F,I-=257,R=N,T-=257,256):(A=U,R=P,-1),b=y,c=s,S=v=E=0,l=-1,f=(C=1<<(x=k))-1,1===e&&852<C||2===e&&592<C)return 1;for(;;){for(p=b-S,_=a[v]<d?(m=0,a[v]):a[v]>d?(m=R[T+a[v]],A[I+a[v]]):(m=96,0),h=1<<b-S,y=u=1<<x;i[c+(E>>S)+(u-=h)]=p<<24|m<<16|_|0,0!==u;);for(h=1<<b-1;E&h;)h>>=1;if(0!==h?(E&=h-1,E+=h):E=0,v++,0==--O[b]){if(b===w)break;b=t[r+a[v]]}if(k<b&&(E&f)!==l){for(0===S&&(S=k),c+=y,z=1<<(x=b-S);x+S<w&&!((z-=O[x+S])<=0);)x++,z<<=1;if(C+=1<<x,1===e&&852<C||2===e&&592<C)return 1;i[l=E&f]=k<<24|x<<16|c-s|0}}return 0!==E&&(i[c+E]=b-S<<24|64<<16|0),o.bits=k,0}},{"../utils/common":41}],51:[function(e,t,r){"use strict";t.exports={2:"need dictionary",1:"stream end",0:"","-1":"file error","-2":"stream error","-3":"data error","-4":"insufficient memory","-5":"buffer error","-6":"incompatible version"}},{}],52:[function(e,t,r){"use strict";var i=e("../utils/common"),o=0,h=1;function n(e){for(var t=e.length;0<=--t;)e[t]=0}var s=0,a=29,u=256,l=u+1+a,f=30,c=19,_=2*l+1,g=15,d=16,p=7,m=256,b=16,v=17,y=18,w=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],k=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13],x=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,7],S=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15],z=new Array(2*(l+2));n(z);var C=new Array(2*f);n(C);var E=new Array(512);n(E);var A=new Array(256);n(A);var I=new Array(a);n(I);var O,B,R,T=new Array(f);function D(e,t,r,n,i){this.static_tree=e,this.extra_bits=t,this.extra_base=r,this.elems=n,this.max_length=i,this.has_stree=e&&e.length}function F(e,t){this.dyn_tree=e,this.max_code=0,this.stat_desc=t}function N(e){return e<256?E[e]:E[256+(e>>>7)]}function U(e,t){e.pending_buf[e.pending++]=255&t,e.pending_buf[e.pending++]=t>>>8&255}function P(e,t,r){e.bi_valid>d-r?(e.bi_buf|=t<<e.bi_valid&65535,U(e,e.bi_buf),e.bi_buf=t>>d-e.bi_valid,e.bi_valid+=r-d):(e.bi_buf|=t<<e.bi_valid&65535,e.bi_valid+=r)}function L(e,t,r){P(e,r[2*t],r[2*t+1])}function j(e,t){for(var r=0;r|=1&e,e>>>=1,r<<=1,0<--t;);return r>>>1}function Z(e,t,r){var n,i,s=new Array(g+1),a=0;for(n=1;n<=g;n++)s[n]=a=a+r[n-1]<<1;for(i=0;i<=t;i++){var o=e[2*i+1];0!==o&&(e[2*i]=j(s[o]++,o))}}function W(e){var t;for(t=0;t<l;t++)e.dyn_ltree[2*t]=0;for(t=0;t<f;t++)e.dyn_dtree[2*t]=0;for(t=0;t<c;t++)e.bl_tree[2*t]=0;e.dyn_ltree[2*m]=1,e.opt_len=e.static_len=0,e.last_lit=e.matches=0}function M(e){8<e.bi_valid?U(e,e.bi_buf):0<e.bi_valid&&(e.pending_buf[e.pending++]=e.bi_buf),e.bi_buf=0,e.bi_valid=0}function H(e,t,r,n){var i=2*t,s=2*r;return e[i]<e[s]||e[i]===e[s]&&n[t]<=n[r]}function G(e,t,r){for(var n=e.heap[r],i=r<<1;i<=e.heap_len&&(i<e.heap_len&&H(t,e.heap[i+1],e.heap[i],e.depth)&&i++,!H(t,n,e.heap[i],e.depth));)e.heap[r]=e.heap[i],r=i,i<<=1;e.heap[r]=n}function K(e,t,r){var n,i,s,a,o=0;if(0!==e.last_lit)for(;n=e.pending_buf[e.d_buf+2*o]<<8|e.pending_buf[e.d_buf+2*o+1],i=e.pending_buf[e.l_buf+o],o++,0===n?L(e,i,t):(L(e,(s=A[i])+u+1,t),0!==(a=w[s])&&P(e,i-=I[s],a),L(e,s=N(--n),r),0!==(a=k[s])&&P(e,n-=T[s],a)),o<e.last_lit;);L(e,m,t)}function Y(e,t){var r,n,i,s=t.dyn_tree,a=t.stat_desc.static_tree,o=t.stat_desc.has_stree,h=t.stat_desc.elems,u=-1;for(e.heap_len=0,e.heap_max=_,r=0;r<h;r++)0!==s[2*r]?(e.heap[++e.heap_len]=u=r,e.depth[r]=0):s[2*r+1]=0;for(;e.heap_len<2;)s[2*(i=e.heap[++e.heap_len]=u<2?++u:0)]=1,e.depth[i]=0,e.opt_len--,o&&(e.static_len-=a[2*i+1]);for(t.max_code=u,r=e.heap_len>>1;1<=r;r--)G(e,s,r);for(i=h;r=e.heap[1],e.heap[1]=e.heap[e.heap_len--],G(e,s,1),n=e.heap[1],e.heap[--e.heap_max]=r,e.heap[--e.heap_max]=n,s[2*i]=s[2*r]+s[2*n],e.depth[i]=(e.depth[r]>=e.depth[n]?e.depth[r]:e.depth[n])+1,s[2*r+1]=s[2*n+1]=i,e.heap[1]=i++,G(e,s,1),2<=e.heap_len;);e.heap[--e.heap_max]=e.heap[1],function(e,t){var r,n,i,s,a,o,h=t.dyn_tree,u=t.max_code,l=t.stat_desc.static_tree,f=t.stat_desc.has_stree,c=t.stat_desc.extra_bits,d=t.stat_desc.extra_base,p=t.stat_desc.max_length,m=0;for(s=0;s<=g;s++)e.bl_count[s]=0;for(h[2*e.heap[e.heap_max]+1]=0,r=e.heap_max+1;r<_;r++)p<(s=h[2*h[2*(n=e.heap[r])+1]+1]+1)&&(s=p,m++),h[2*n+1]=s,u<n||(e.bl_count[s]++,a=0,d<=n&&(a=c[n-d]),o=h[2*n],e.opt_len+=o*(s+a),f&&(e.static_len+=o*(l[2*n+1]+a)));if(0!==m){do{for(s=p-1;0===e.bl_count[s];)s--;e.bl_count[s]--,e.bl_count[s+1]+=2,e.bl_count[p]--,m-=2}while(0<m);for(s=p;0!==s;s--)for(n=e.bl_count[s];0!==n;)u<(i=e.heap[--r])||(h[2*i+1]!==s&&(e.opt_len+=(s-h[2*i+1])*h[2*i],h[2*i+1]=s),n--)}}(e,t),Z(s,u,e.bl_count)}function X(e,t,r){var n,i,s=-1,a=t[1],o=0,h=7,u=4;for(0===a&&(h=138,u=3),t[2*(r+1)+1]=65535,n=0;n<=r;n++)i=a,a=t[2*(n+1)+1],++o<h&&i===a||(o<u?e.bl_tree[2*i]+=o:0!==i?(i!==s&&e.bl_tree[2*i]++,e.bl_tree[2*b]++):o<=10?e.bl_tree[2*v]++:e.bl_tree[2*y]++,s=i,u=(o=0)===a?(h=138,3):i===a?(h=6,3):(h=7,4))}function V(e,t,r){var n,i,s=-1,a=t[1],o=0,h=7,u=4;for(0===a&&(h=138,u=3),n=0;n<=r;n++)if(i=a,a=t[2*(n+1)+1],!(++o<h&&i===a)){if(o<u)for(;L(e,i,e.bl_tree),0!=--o;);else 0!==i?(i!==s&&(L(e,i,e.bl_tree),o--),L(e,b,e.bl_tree),P(e,o-3,2)):o<=10?(L(e,v,e.bl_tree),P(e,o-3,3)):(L(e,y,e.bl_tree),P(e,o-11,7));s=i,u=(o=0)===a?(h=138,3):i===a?(h=6,3):(h=7,4)}}n(T);var q=!1;function J(e,t,r,n){P(e,(s<<1)+(n?1:0),3),function(e,t,r,n){M(e),n&&(U(e,r),U(e,~r)),i.arraySet(e.pending_buf,e.window,t,r,e.pending),e.pending+=r}(e,t,r,!0)}r._tr_init=function(e){q||(function(){var e,t,r,n,i,s=new Array(g+1);for(n=r=0;n<a-1;n++)for(I[n]=r,e=0;e<1<<w[n];e++)A[r++]=n;for(A[r-1]=n,n=i=0;n<16;n++)for(T[n]=i,e=0;e<1<<k[n];e++)E[i++]=n;for(i>>=7;n<f;n++)for(T[n]=i<<7,e=0;e<1<<k[n]-7;e++)E[256+i++]=n;for(t=0;t<=g;t++)s[t]=0;for(e=0;e<=143;)z[2*e+1]=8,e++,s[8]++;for(;e<=255;)z[2*e+1]=9,e++,s[9]++;for(;e<=279;)z[2*e+1]=7,e++,s[7]++;for(;e<=287;)z[2*e+1]=8,e++,s[8]++;for(Z(z,l+1,s),e=0;e<f;e++)C[2*e+1]=5,C[2*e]=j(e,5);O=new D(z,w,u+1,l,g),B=new D(C,k,0,f,g),R=new D(new Array(0),x,0,c,p)}(),q=!0),e.l_desc=new F(e.dyn_ltree,O),e.d_desc=new F(e.dyn_dtree,B),e.bl_desc=new F(e.bl_tree,R),e.bi_buf=0,e.bi_valid=0,W(e)},r._tr_stored_block=J,r._tr_flush_block=function(e,t,r,n){var i,s,a=0;0<e.level?(2===e.strm.data_type&&(e.strm.data_type=function(e){var t,r=4093624447;for(t=0;t<=31;t++,r>>>=1)if(1&r&&0!==e.dyn_ltree[2*t])return o;if(0!==e.dyn_ltree[18]||0!==e.dyn_ltree[20]||0!==e.dyn_ltree[26])return h;for(t=32;t<u;t++)if(0!==e.dyn_ltree[2*t])return h;return o}(e)),Y(e,e.l_desc),Y(e,e.d_desc),a=function(e){var t;for(X(e,e.dyn_ltree,e.l_desc.max_code),X(e,e.dyn_dtree,e.d_desc.max_code),Y(e,e.bl_desc),t=c-1;3<=t&&0===e.bl_tree[2*S[t]+1];t--);return e.opt_len+=3*(t+1)+5+5+4,t}(e),i=e.opt_len+3+7>>>3,(s=e.static_len+3+7>>>3)<=i&&(i=s)):i=s=r+5,r+4<=i&&-1!==t?J(e,t,r,n):4===e.strategy||s===i?(P(e,2+(n?1:0),3),K(e,z,C)):(P(e,4+(n?1:0),3),function(e,t,r,n){var i;for(P(e,t-257,5),P(e,r-1,5),P(e,n-4,4),i=0;i<n;i++)P(e,e.bl_tree[2*S[i]+1],3);V(e,e.dyn_ltree,t-1),V(e,e.dyn_dtree,r-1)}(e,e.l_desc.max_code+1,e.d_desc.max_code+1,a+1),K(e,e.dyn_ltree,e.dyn_dtree)),W(e),n&&M(e)},r._tr_tally=function(e,t,r){return e.pending_buf[e.d_buf+2*e.last_lit]=t>>>8&255,e.pending_buf[e.d_buf+2*e.last_lit+1]=255&t,e.pending_buf[e.l_buf+e.last_lit]=255&r,e.last_lit++,0===t?e.dyn_ltree[2*r]++:(e.matches++,t--,e.dyn_ltree[2*(A[r]+u+1)]++,e.dyn_dtree[2*N(t)]++),e.last_lit===e.lit_bufsize-1},r._tr_align=function(e){P(e,2,3),L(e,m,z),function(e){16===e.bi_valid?(U(e,e.bi_buf),e.bi_buf=0,e.bi_valid=0):8<=e.bi_valid&&(e.pending_buf[e.pending++]=255&e.bi_buf,e.bi_buf>>=8,e.bi_valid-=8)}(e)}},{"../utils/common":41}],53:[function(e,t,r){"use strict";t.exports=function(){this.input=null,this.next_in=0,this.avail_in=0,this.total_in=0,this.output=null,this.next_out=0,this.avail_out=0,this.total_out=0,this.msg="",this.state=null,this.data_type=2,this.adler=0}},{}],54:[function(e,t,r){(function(e){!function(r,n){"use strict";if(!r.setImmediate){var i,s,t,a,o=1,h={},u=!1,l=r.document,e=Object.getPrototypeOf&&Object.getPrototypeOf(r);e=e&&e.setTimeout?e:r,i="[object process]"==={}.toString.call(r.process)?function(e){process.nextTick(function(){c(e)})}:function(){if(r.postMessage&&!r.importScripts){var e=!0,t=r.onmessage;return r.onmessage=function(){e=!1},r.postMessage("","*"),r.onmessage=t,e}}()?(a="setImmediate$"+Math.random()+"$",r.addEventListener?r.addEventListener("message",d,!1):r.attachEvent("onmessage",d),function(e){r.postMessage(a+e,"*")}):r.MessageChannel?((t=new MessageChannel).port1.onmessage=function(e){c(e.data)},function(e){t.port2.postMessage(e)}):l&&"onreadystatechange"in l.createElement("script")?(s=l.documentElement,function(e){var t=l.createElement("script");t.onreadystatechange=function(){c(e),t.onreadystatechange=null,s.removeChild(t),t=null},s.appendChild(t)}):function(e){setTimeout(c,0,e)},e.setImmediate=function(e){"function"!=typeof e&&(e=new Function(""+e));for(var t=new Array(arguments.length-1),r=0;r<t.length;r++)t[r]=arguments[r+1];var n={callback:e,args:t};return h[o]=n,i(o),o++},e.clearImmediate=f}function f(e){delete h[e]}function c(e){if(u)setTimeout(c,0,e);else{var t=h[e];if(t){u=!0;try{!function(e){var t=e.callback,r=e.args;switch(r.length){case 0:t();break;case 1:t(r[0]);break;case 2:t(r[0],r[1]);break;case 3:t(r[0],r[1],r[2]);break;default:t.apply(n,r)}}(t)}finally{f(e),u=!1}}}}function d(e){e.source===r&&"string"==typeof e.data&&0===e.data.indexOf(a)&&c(+e.data.slice(a.length))}}("undefined"==typeof self?void 0===e?this:e:self)}).call(this,"undefined"!=typeof global?global:"undefined"!=typeof self?self:"undefined"!=typeof window?window:{})},{}]},{},[10])(10)});
+;(() => {
+const demoAssets={};
+const embeddedRegister = true;
+const cloudUrl = 'https://smfqwexofoqqrrhbzwmx.supabase.co';
+const cloudKey = 'sb_publishable_1l2zY_kSY_RMuWCx2j-rIg_itdtGt5x';
+const cloudBucket = 'work-register-media';
+let cloudSession = null;
+let cloudRoster = [];
+let cloudRefresh = null;
+let cloudAuthBusy = false;
+let cloudEpoch = 0;
+const cloudEmpty = () => ({version:-1, records:[], audit:[], recoveries:[]});
+const cloudWorkspace = () => cloudSession?.workspace || '';
+const cloudNamespace = () => (cloudSession?.id || 'signed-out') + ':' + cloudWorkspace();
+const personName = id => cloudRoster.find(person => person.user_id === id)?.display_name || (id ? 'Team member' : '');
+const isAdmin = () => cloudRoster.some(person => person.user_id === actor && person.role === 'admin' && person.active);
+
+function saveCloudSession() {
+  if (window.WorkAndroid) {
+    WorkAndroid.writeSession(cloudSession ? JSON.stringify(cloudSession) : '');
+    return;
+  }
+  try {
+    if (cloudSession) sessionStorage.setItem('work-register-browser-session',JSON.stringify(cloudSession));
+    else sessionStorage.removeItem('work-register-browser-session');
+  } catch {}
+}
+
+function updateCloudRoster(members) {
+  cloudRoster = members.filter(member => member.active);
+  people.splice(0, people.length, ...cloudRoster.map(member => member.user_id));
+}
+
+async function requestCloud(path, {method='GET', body, binary=false, token='', headers={}, raw=false} = {}) {
+  const defaults={apikey:cloudKey,...headers};
+  if (token) defaults.Authorization='Bearer '+token;
+  let payload=body;
+  if (body !== undefined && !binary) {
+    defaults['Content-Type']='application/json';
+    payload=JSON.stringify(body);
+  }
+  const abort=new AbortController();
+  const timer=setTimeout(()=>abort.abort(),20000);
+  try {
+    const response=await fetch(cloudUrl+path,{method,headers:defaults,body:payload,signal:abort.signal,credentials:'omit',redirect:'error'});
+    if (response.ok && raw) return response.blob();
+    const content=await response.text();
+    let data=null;
+    if (content) try { data=JSON.parse(content); } catch { throw Error('The server returned an unexpected response.'); }
+    if (response.ok) return data;
+    const error=new Error(data?.message || data?.msg || data?.error_description || 'Request failed.');
+    error.status=response.status;
+    error.details=data?.details;
+    error.code=data?.code || data?.error_code;
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+
+function adoptCloudAuth(data, workspace='') {
+  if (!data?.user?.id || !data.access_token || !data.refresh_token) return false;
+  cloudSession={
+    id:data.user.id, workspace,
+    access:data.access_token, refresh:data.refresh_token,
+    expires:Date.now()+Number(data.expires_in || 3600)*1000
+  };
+  saveCloudSession();
+  return true;
+}
+
+async function getCloudToken(force=false) {
+  const session=cloudSession;
+  if (!session) throw Error('Sign in first.');
+  if (!force && session.expires>Date.now()+60000) return session.access;
+  if (!cloudRefresh) {
+    cloudRefresh=(async()=>{
+      try {
+        const renewed=await requestCloud('/auth/v1/token?grant_type=refresh_token',{
+          method:'POST',body:{refresh_token:session.refresh}
+        });
+        if (cloudSession !== session || renewed?.user?.id !== session.id || !adoptCloudAuth(renewed,session.workspace)) {
+          throw Error('Sign in again to continue.');
+        }
+        return cloudSession.access;
+      } catch(error) {
+        if (cloudSession === session && [400,401,403].includes(error.status)) {
+          discardCloudSession('Your session expired. Sign in again.');
+        }
+        throw error;
+      }
+    })().finally(()=>{cloudRefresh=null;});
+  }
+  return await cloudRefresh;
+}
+
+function adoptEmbeddedActor(payload) {
+  const id=String(payload?.actor?.id || '').trim();
+  if(!id) throw Error('Your Urban Castle profile is unavailable.');
+  actor=id;
+  updateCloudRoster([{
+    user_id:id,
+    display_name:String(payload.actor.name || 'Urban Castle user'),
+    role:'admin',
+    active:true
+  }]);
+}
+
+function validEmbeddedState(state) {
+  return state && Number.isInteger(state.version) && state.version>=-1 &&
+    Array.isArray(state.records) && Array.isArray(state.audit) && Array.isArray(state.recoveries);
+}
+
+async function embeddedApi(options={}) {
+  const response=await fetch('/api/work-register',{
+    cache:'no-store',credentials:'same-origin',...options,
+    headers:{...(options.body ? {'Content-Type':'application/json'} : {}),...(options.headers || {})}
+  });
+  const data=await response.json().catch(()=>({}));
+  if(response.ok) return data;
+  const error=Error(data.error || 'Work Register sync failed.');
+  error.status=response.status;
+  error.state=data.state;
+  throw error;
+}
+
+async function pullEmbedded() {
+  const data=await embeddedApi();
+  adoptEmbeddedActor(data);
+  if(!validEmbeddedState(data.state)) throw Error('The shared Work Register returned invalid data.');
+  await writeStorage('snapshot:urban-castle',data.state);
+  return data.state;
+}
+
+async function sendEmbeddedOperation(item) {
+  if(shared.audit.some(entry=>entry.id===item.id)) return {state:shared,conflict:null};
+  const next=clone(shared);
+  const localConflict=applyOperation(next,item,true);
+  if(localConflict) return {state:shared,conflict:localConflict};
+  try {
+    const data=await embeddedApi({method:'POST',body:JSON.stringify({expectedVersion:shared.version,state:next})});
+    if(!validEmbeddedState(data.state)) throw Error('The shared Work Register returned invalid data.');
+    await writeStorage('snapshot:urban-castle',data.state);
+    return {state:data.state,conflict:null};
+  } catch(error) {
+    if(error.status!==409 || !validEmbeddedState(error.state)) throw error;
+    const state=error.state;
+    await writeStorage('snapshot:urban-castle',state);
+    if(state.audit.some(entry=>entry.id===item.id)) return {state,conflict:null};
+    const target=fieldTarget(state,item);
+    return {state,conflict:{reason:error.message,unavailable:!target,current:target?.[item.field]}};
+  }
+}
+
+async function cloudApi(path, options={}) {
+  const epoch=cloudEpoch;
+  const token=await getCloudToken();
+  if (epoch!==cloudEpoch) throw Error('The active profile changed.');
+  try { return await requestCloud(path,{...options,token}); }
+  catch(error) {
+    if (error.status!==401 || epoch!==cloudEpoch) throw error;
+    return await requestCloud(path,{...options,token:await getCloudToken(true)});
+  }
+}
+const cloudRpc=(name,body)=>cloudApi('/rest/v1/rpc/'+name,{method:'POST',body});
+
+function auditFromServer(entry, names) {
+  const before=entry.before_row, after=entry.after_row, row=after || before || {};
+  const common={id:String(entry.id),at:entry.happened_at,actor:entry.actor_id || '',
+    client:names.get(row.client_id || row.id) || '',recordId:row.client_id || row.id,
+    updateId:row.client_id ? row.id : undefined,action:'Updated register'};
+  if (entry.entity_table==='work_register_updates') return {...common,
+    field:entry.action==='update' ? 'text' : undefined,prior:before?.body,next:after?.body,
+    action:entry.action==='insert' ? 'Added update' : after?.body ? 'Edited update' : 'Cleared update text'};
+  if (entry.entity_table==='work_register_clients') {
+    const field=before?.assigned_to!==after?.assigned_to ? 'assigned' : before?.completed!==after?.completed ? 'done' : 'pinned';
+    return {...common,client:row.client_name || '',field,
+      action:entry.action==='insert' ? 'Added work' : field==='assigned' ? 'Changed assignment'
+        : field==='done' ? after?.completed ? 'Completed work' : 'Reopened work' : after?.pinned ? 'Pinned work' : 'Unpinned work',
+      next:field==='assigned' ? after?.assigned_to : null};
+  }
+  return {...common,action:({
+    work_register_attachments: after?.ready ? 'Attached original' : 'Reserved attachment',
+    work_register_members:'Changed team access',
+    work_register_reminders: after?.active ? 'Set reminder' : 'Cancelled reminder'
+  })[entry.entity_table] || common.action};
+}
+
+function cloudSnapshot(data) {
+  const group=(rows,key)=>rows.reduce((all,row)=>{
+    if(!all.has(row[key])) all.set(row[key],[]);
+    all.get(row[key]).push(row);
+    return all;
+  },new Map());
+  const updatesByClient=group(data.updates,'client_id');
+  const attachmentsByUpdate=group(data.attachments,'update_id');
+  const remindersByUpdate=group(data.reminders,'update_id');
+  const names=new Map(data.clients.map(client=>[client.id,client.client_name]));
+  const records=data.clients.map(client=>({
+    id:client.id,name:client.client_name,pinned:client.pinned,done:client.completed,
+    assigned:client.assigned_to || '',updates:(updatesByClient.get(client.id)||[]).map(update=>{
+      const r=(remindersByUpdate.get(update.id)||[]).find(reminder=>reminder.remind_for===actor);
+      return {id:update.id,text:update.body,media:(attachmentsByUpdate.get(update.id)||[]).map(file=>({
+        id:file.id,name:file.file_name,type:file.content_type,size:file.size_bytes,path:file.object_path
+      })),reminder:r?{id:r.id,at:new Date(r.due_at).toISOString(),note:r.note,owner:r.remind_for}:null};
+    })
+  }));
+  const audit=data.activity.map(entry=>auditFromServer(entry,names));
+  for(const client of data.clients) {
+    if(client.assigned_to===actor&&client.created_by!==actor&&!audit.some(item=>item.recordId===client.id&&item.field==='assigned'&&item.next===actor)) {
+      audit.push({id:'assignment-'+client.id, at:client.updated_at, actor:client.created_by || '',
+        client:client.client_name,recordId:client.id,field:'assigned',next:actor,action:'Work assigned'});
+    }
+  }
+  return {version:Number(data.revision),records,audit,recoveries:shared.recoveries || []};
+}
+
+async function pullCloud(force=false) {
+  const epoch=cloudEpoch;
+  const data=await cloudRpc('work_register_snapshot',{p_workspace:cloudWorkspace(),p_revision:force || shared.version<0?null:shared.version});
+  if (epoch!==cloudEpoch) throw Error('The active profile changed.');
+  if (!data) {
+    discardCloudSession('This account has no active Work Register access.');
+    throw Error('Work Register access is unavailable.');
+  }
+  if (!data.clients) return shared;
+  updateCloudRoster(data.members);
+  const snapshot=cloudSnapshot(data);
+  await writeStorage('snapshot:'+cloudNamespace(),{snapshot,members:data.members});
+  return snapshot;
+}
+
+function pendingMedia(item) {
+  if (item.type==='media') return item.files;
+  if (item.type==='append') return item.update.media;
+  if (item.type==='create') return item.record.updates.flatMap(update=>update.media);
+  if (item.type==='restore' || item.type==='excel') return item.records.flatMap(record=>record.updates.flatMap(update=>update.media));
+  return [];
+}
+
+async function sendCloudOperation(item) {
+  const workspace=cloudWorkspace();
+  const epoch=cloudEpoch;
+  try { await cloudRpc('work_register_apply',{p_workspace:workspace,p_operation:item}); }
+  catch(error) {
+    if (error.status!==409) throw error;
+    const state=await pullCloud(true);
+    return {state,conflict:{reason:error.message,unavailable:error.code!=='PT409'||error.details==='unavailable',
+      current:fieldTarget(state,item)?.[item.field]}};
+  }
+  for(const media of pendingMedia(item) || []) {
+    if(epoch!==cloudEpoch) throw Error('The active profile changed.');
+    const filter='workspace_id=eq.'+workspace+'&id=eq.'+media.id;
+    const rows=await cloudApi('/rest/v1/work_register_attachments?select=ready,object_path&'+filter);
+    const entry=rows?.[0];
+    if(!entry) throw Error('The attachment reservation is unavailable.');
+    if(entry.ready) continue;
+    const blob=await readStorage(mediaKey(media.id));
+    if(!blob) throw Error('The attachment original is missing on this phone. Restore it before syncing.');
+    try{
+      await cloudApi('/storage/v1/object/'+cloudBucket+'/'+entry.object_path,{method:'POST',body:blob,binary:true,
+        headers:{'Content-Type':media.type || 'application/octet-stream','x-upsert':'false'}});
+    }catch(error){
+      if(error.status!==409 && error.code!=='Duplicate' && error.code!=='ResourceAlreadyExists') throw error;
+    }
+    await cloudApi('/rest/v1/work_register_attachments?'+filter,{method:'PATCH',body:{ready:true}});
+  }
+  return {state:await pullCloud(true),conflict:null};
+}
+
+async function getCloudOriginal(file) {
+  const local=await readStorage(mediaKey(file.id));
+  if(local || !file.path) return local;
+  const epoch=cloudEpoch;
+  const body=await cloudApi('/storage/v1/object/authenticated/'+cloudBucket+'/'+file.path,{raw:true});
+  if(epoch!==cloudEpoch) throw Error('The active profile changed.');
+  await writeStorage(mediaKey(file.id),body);
+  return body;
+}
+
+function grantCloudAccess(screenMessage='') {
+  const ready=Boolean(cloudSession?.workspace && cloudRoster.some(person=>person.user_id===actor));
+  root.querySelector('#work-register-login').hidden=ready;
+  root.querySelector('.register[aria-label="Work Register"]').hidden=!ready;
+  root.querySelector('.login-message').textContent=screenMessage;
+  const label=root.querySelector('.cloud-account');
+  if(label) label.textContent=ready?personName(actor)+' Â· '+(isAdmin()?'Admin':'Staff'):'';
+}
+
+function discardCloudSession(message='') {
+  cloudEpoch++;
+  cloudSession=null;
+  saveCloudSession();
+  actor='';
+  queue=[];
+  shared=cloudEmpty();
+  working=cloudEmpty();
+  updateCloudRoster([]);
+  drafts.clear();
+  panel=null;
+  editing=null;
+  currentTool=null;
+  if (window.WorkAndroid) WorkAndroid.setReminders('[]');
+  grantCloudAccess(message);
+}
+
+async function activateCloudSession({allowCache=false}={}) {
+  const actorId=cloudSession?.id;
+  if(!actorId) {grantCloudAccess();return;}
+  actor=actorId;
+  let cached;
+  if(cloudSession.workspace) cached=await readStorage('snapshot:'+cloudNamespace());
+  try{
+    await cloudRpc('work_register_claim_access',{});
+    const matches=await cloudApi('/rest/v1/work_register_members?select=workspace_id&active=eq.true&user_id=eq.'+actorId+'&limit=1');
+    if(!matches?.[0]) {
+      discardCloudSession('Your email is verified. Ask your Work Register admin to approve this account.');
+      return;
+    }
+    if(!cloudSession || cloudSession.id!==actorId) return;
+    cloudSession.workspace=matches[0].workspace_id;
+    saveCloudSession();
+    shared=await pullCloud(true);
+  }catch(error) {
+    if(!cloudSession || cloudSession.id!==actorId) return;
+    if(!allowCache || !cached || [400,401,403].includes(error.status)) {
+      discardCloudSession(error.message);
+      return;
+    }
+    shared=cached.snapshot;
+    updateCloudRoster(cached.members);
+    storageWarning='Offline. Saved work is available on this phone.';
+  }
+  if(!cloudSession || cloudSession.id!==actorId) return;
+  queueKey='queue:'+cloudNamespace();
+  queue=await readStorage(queueKey)||[];
+  online=navigator.onLine!==false&&safeSession.read('offline')!=='yes';
+  recompute();
+  grantCloudAccess();
+  refreshView(true);
+  void sync();
+}
+
+async function signInCloud(form, signup=false) {
+  if(cloudAuthBusy || !form.reportValidity())return;
+  cloudAuthBusy=true;
+  for(const button of form.querySelectorAll('button')) button.disabled=true;
+  const data=new FormData(form);
+  const email=String(data.get('email')).trim();
+  const password=String(data.get('password'));
+  form.elements.password.value='';
+  grantCloudAccess(signup?'Creating accountâ€¦':'Signing inâ€¦');
+  try{
+    const session=await requestCloud(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{
+      method:'POST',body:{email,password}
+    });
+    if(!adoptCloudAuth(session)){
+      grantCloudAccess('Check your email for the confirmation, then return here to sign in.');
+      return;
+    }
+    await activateCloudSession();
+  }catch(error){grantCloudAccess(error.name==='AbortError'?'Connection timed out. Try again.':error.message);}
+  finally{
+    cloudAuthBusy=false;
+    for(const button of form.querySelectorAll('button')) button.disabled=false;
+  }
+}
+
+async function signOutCloud() {
+  if(syncing || cloudAuthBusy || toolsBusy || fileTarget) return showMessage('Wait for the current action to finish.');
+  await rememberQueue().catch(()=>{});
+  const token=cloudSession?.access;
+  discardCloudSession('Signed out. Saved offline work will sync when this account signs in again.');
+  if(token) void requestCloud('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});
+}
+
+async function bootCloud() {
+  database=await openStorage();
+  appReady=true;
+  if(!database) storageWarning='Device storage unavailable. Keep this session open until changes sync.';
+  let restored;
+  try {
+    restored=window.WorkAndroid
+      ? WorkAndroid.readSession()
+      : sessionStorage.getItem('work-register-browser-session');
+  } catch {}
+  if(restored) try { const parsed=JSON.parse(restored); if(parsed.id&&parsed.refresh&&parsed.access) cloudSession=parsed; }catch {}
+  await activateCloudSession({allowCache:true});
+}
+
+const people = [];
+const normalize = text => String(text ?? '').trim().toLocaleLowerCase();
+const makeId = () => globalThis.crypto?.randomUUID?.() ||
+  '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, character => (
+    Number(character) ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> Number(character) / 4
+  ).toString(16));
+const clone = item => JSON.parse(JSON.stringify(item));
+const makeUpdate = (text, media = [], reminder = null, id = makeId()) => ({id, text, media, reminder});
+const makeRecord = (name, updates = [], assigned = '', id = makeId()) => ({id, name, updates, assigned, done: false, pinned: false});
+const isVisible = update => Boolean(update.text || update.media.length);
+const recordOrder = record => record.done ? 2 : record.pinned ? 0 : 1;
+const updateAt = (record, id) => record?.updates.find(update => update.id === id);
+const recordAt = (state, id) => state.records.find(record => record.id === id);
+const fieldTarget = (state, operation) => {
+  const record = recordAt(state, operation.recordId);
+  return operation.updateId ? updateAt(record, operation.updateId) : record;
+};
+const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+const owns = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+const isoNow = () => new Date().toISOString();
+const inIndia = new Intl.DateTimeFormat('en-IN', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata'
+});
+const indiaDateTime = iso => new Date(iso).toISOString().slice(0, 16);
+function toIndiaInput(iso) {
+  return iso ? indiaDateTime(Date.parse(iso) + 19800000) : '';
+}
+function fromIndiaInput(value) {
+  const time = Date.parse(value + ':00+05:30');
+  if (!Number.isFinite(time)) throw Error('Choose a valid date and time.');
+  return new Date(time).toISOString();
+}
+
+function seed() { return cloudEmpty(); }
+
+const sharedChatWorkSeed = [
+  {key:'mk-pandey', name:'MK Pandey', updates:['Partition', 'Kameshwar', 'â‚¹15,000']},
+  {key:'wallicon', name:'Wallicon', updates:['Wallpaper', 'Payment done', 'Dispatch']},
+  {key:'anil-kumar', name:'Anil Kumar', updates:['Sliding door', 'Costing']},
+  {key:'tulsi-hospital', name:'Tulsi Hospital', updates:['PVC contractor', '3D visit', 'à¤•à¤² à¤•à¤¾à¤® à¤–à¤¤à¥à¤® à¤¹à¥‹ à¤œà¤¾à¤à¤—à¤¾']},
+  {key:'rohit-dixit', name:'Rohit Dixit', updates:['MS Pipe', 'CNC Jali', 'Estimate'], pinned:true},
+  {key:'jaikesh', name:'Jaikesh', updates:['Catalogue', 'Received'], done:true}
+];
+
+function mergeSharedChatWorkSeed() {
+  let changed=false;
+  for (const imported of sharedChatWorkSeed) {
+    const current=working.records.find(record=>normalize(record.name)===normalize(imported.name));
+    if (!current) {
+      const record=makeRecord(imported.name, imported.updates.map((text,index)=>
+        makeUpdate(text, [], null, 'shared-chat:'+imported.key+':update:'+index)
+      ), '', 'shared-chat:'+imported.key);
+      record.done=Boolean(imported.done);
+      record.pinned=Boolean(imported.pinned);
+      queue.push({...operation('create',{record}),id:'shared-chat-import:'+imported.key+':create'});
+      changed=true;
+      continue;
+    }
+    const existing=new Set(current.updates.filter(isVisible).map(update=>normalize(update.text)));
+    imported.updates.forEach((text,index)=>{
+      if (existing.has(normalize(text))) return;
+      queue.push({...operation('append',{
+        recordId:current.id,
+        update:makeUpdate(text, [], null, 'shared-chat:'+imported.key+':update:'+index)
+      }),id:'shared-chat-import:'+imported.key+':update:'+index});
+      changed=true;
+    });
+  }
+  if (changed) recompute();
+  return changed;
+}
+
+function summarize(operation, record) {
+  if (operation.type === 'create') return 'Added work';
+  if (operation.type === 'append') return 'Added update';
+  if (operation.type === 'media') return 'Attached ' + operation.files.length + ' file' + (operation.files.length === 1 ? '' : 's');
+  if (operation.type === 'excel') return 'Imported register rows';
+  if (operation.type === 'restore') return 'Restored a backup';
+  switch (operation.field) {
+    case 'text': return operation.recovery ? 'Restored update' : operation.value ? 'Edited update' : 'Cleared update text';
+    case 'done': return operation.value ? 'Completed work' : 'Reopened work';
+    case 'pinned': return operation.value ? 'Pinned work' : 'Unpinned work';
+    case 'assigned': return 'Assigned work to ' + (operation.value || 'no one');
+    case 'reminder': return operation.value ? 'Set reminder' : 'Removed reminder';
+    default: return 'Updated ' + (record?.name || 'register');
+  }
+}
+
+function mergeWorkbook(state, input) {
+  for (const imported of input) {
+    const current = state.records.find(record => normalize(record.name) === normalize(imported.name));
+    if (!current) {
+      state.records.push(clone(imported));
+      continue;
+    }
+    for (const update of imported.updates) {
+      const exists = current.updates.some(item => isVisible(item) && normalize(item.text) === normalize(update.text));
+      if (!exists) current.updates.push(clone(update));
+    }
+  }
+}
+
+function applyOperation(state, operation, checkConflict = false) {
+  if (state.audit.some(entry => entry.id === operation.id)) return null;
+  const record = recordAt(state, operation.recordId);
+  let prior;
+  switch (operation.type) {
+    case 'create':
+      if (state.records.some(item => normalize(item.name) === normalize(operation.record.name))) {
+        return {current: operation.record.name, reason: 'A client with this name already exists.', unavailable: true};
+      }
+      state.records.push(clone(operation.record));
+      break;
+    case 'append':
+      if (!record) return {reason: 'The client is no longer available.', unavailable: true};
+      if (!record.updates.some(update=>update.id===operation.update.id)) record.updates.push(clone(operation.update));
+      break;
+    case 'change': {
+      const target = fieldTarget(state, operation);
+      if (!target) return {reason: 'The update is no longer available.', unavailable: true};
+      prior = target[operation.field];
+      if (checkConflict && !equal(prior, operation.base) && !equal(prior, operation.value)) {
+        return {current: clone(prior), reason: 'A teammate changed this value.'};
+      }
+      target[operation.field] = clone(operation.value);
+      break;
+    }
+    case 'media': {
+      const update = updateAt(record, operation.updateId);
+      if (!update) return {reason: 'The update is no longer available.', unavailable: true};
+      for (const file of operation.files) {
+        if (!update.media.some(item => item.id === file.id)) update.media.push(clone(file));
+      }
+      break;
+    }
+    case 'excel':
+      mergeWorkbook(state, operation.records);
+      break;
+    case 'restore':
+      state.recoveries.unshift({at: operation.at, records: clone(state.records), id: operation.id});
+      mergeWorkbook(state,operation.records);
+      for (const entry of operation.importedAudit || []) {
+        if (!state.audit.some(current => current.id === entry.id)) state.audit.push(clone(entry));
+      }
+      break;
+    default:
+      throw Error('Unknown register operation.');
+  }
+  state.version += 1;
+  state.audit.push({
+    id: operation.id, at: operation.at, actor: operation.actor, type: operation.type, action: summarize(operation, record),
+    recordId: record?.id || operation.record?.id, client: record?.name || operation.record?.name,
+    updateId: operation.updateId || operation.update?.id,
+    field: operation.field || (operation.type === 'create' && operation.record.assigned ? 'assigned' : undefined), prior,
+    next: operation.type === 'change' ? clone(operation.value) : operation.record?.assigned
+  });
+  return null;
+}
+
+const storeName = 'work-register-cloud-v1';
+let database = null;
+const memory = new Map();
+const localRowsKey = 'register';
+const safeSession = {
+  read(key) { try { return localStorage.getItem(storeName + ':' + key); } catch { return null; } },
+  write(key, value) { try { localStorage.setItem(storeName + ':' + key, value); } catch {} }
+};
+const replica = safeSession.read('replica') || makeId();
+safeSession.write('replica', replica);
+let queueKey = 'queue:signed-out';
+
+function openStorage() {
+  return new Promise(resolve => {
+    let open;
+    try { open = indexedDB.open(storeName, 1); } catch { return resolve(null); }
+    open.onupgradeneeded = () => open.result.createObjectStore('data');
+    open.onerror = open.onblocked = () => resolve(null);
+    open.onsuccess = () => resolve(open.result);
+  });
+}
+
+function readStorage(key) {
+  if (!database) return Promise.resolve(memory.get(key));
+  return new Promise((resolve, reject) => {
+    const request = database.transaction('data').objectStore('data').get(key);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function writeStorage(key, value) {
+  if (!database) {
+    memory.set(key, value);
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction('data', 'readwrite');
+    transaction.objectStore('data').put(value, key);
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+async function sendOperation(operation) {
+  return embeddedRegister ? sendEmbeddedOperation(operation) : sendCloudOperation(operation);
+}
+
+let shared = seed();
+let queue = [];
+let working = seed();
+let queueStorage = Promise.resolve();
+let online = true;
+let syncing = false;
+let channel = null;
+let actor = '';
+let storageWarning = '';
+
+function recompute() {
+  working = clone(shared);
+  for (const operation of queue) {
+    if (!operation.conflict && !shared.audit.some(entry => entry.id === operation.id)) applyOperation(working, operation);
+  }
+}
+
+function rememberQueue() {
+  const snapshot = clone(queue);
+  queueStorage = queueStorage.catch(() => {}).then(() => writeStorage(queueKey, snapshot));
+  return queueStorage;
+}
+
+function operation(type, detail) {
+  return {id: makeId(), actor, at: isoNow(), type, ...detail};
+}
+
+function enqueue(item) {
+  queue.push(item);
+  recompute();
+  rememberQueue().then(sync).catch(reportStorageFailure);
+}
+
+async function refreshShared() {
+  if (!online || !cloudWorkspace()) return;
+  try {
+    const state=embeddedRegister ? await pullEmbedded() : await pullCloud();
+    if(state.version<=shared.version) return;
+    shared=state;
+    recompute();
+    refreshView(false);
+  } catch(error) {
+    if(cloudWorkspace()) reportStorageFailure(error);
+  }
+}
+
+async function sync() {
+  if (!online || syncing || !cloudWorkspace()) return;
+  syncing = true;
+  try {
+    for (let item = queue.find(candidate => !candidate.conflict); online && item; item = queue.find(candidate => !candidate.conflict)) {
+      const {state, conflict} = await sendOperation(item);
+      if (!cloudWorkspace()) break;
+      if (state.version >= shared.version) shared = state;
+      storageWarning='';
+      if (conflict) item.conflict = conflict;
+      else {
+        queue = queue.filter(candidate => candidate.id !== item.id);
+        channel?.postMessage(state.version);
+      }
+      recompute();
+      await rememberQueue();
+    }
+    await refreshShared();
+  } catch (error) {
+    reportStorageFailure(error);
+  } finally {
+    syncing = false;
+    refreshView(false);
+  }
+}
+
+function changeField(record, update, field, value, options = {}) {
+  const target = update || record;
+  if (equal(target[field], value) && !options.recovery && !options.force) return;
+  enqueue(operation('change', {
+    recordId: record.id, updateId: update?.id, field, value,
+    base: owns(options, 'base') ? options.base : target[field],
+    recovery: options.recovery || false
+  }));
+}
+
+async function resolveConflict(id, choice) {
+  const item = queue.find(candidate => candidate.id === id);
+  if (!item?.conflict) return;
+  const record = recordAt(shared, item.recordId);
+  const target = fieldTarget(shared, item);
+  if (choice === 'mine' && !target) return;
+  if (choice === 'both' && (!record || item.field !== 'text' || !item.value)) return;
+  queue = queue.filter(candidate => candidate.id !== id);
+  if (choice === 'mine') {
+    queue.push(operation('change', {
+      recordId: item.recordId, updateId: item.updateId, field: item.field, value: item.value, base: target[item.field]
+    }));
+  }
+  if (choice === 'both') queue.push(operation('append', {recordId: record.id, update: makeUpdate(item.value)}));
+  recompute();
+  refreshView(true);
+  await rememberQueue();
+  await sync();
+}
+
+async function bootEmbeddedRegister() {
+  database=await openStorage();
+  appReady=true;
+  if(!database) storageWarning='Device storage unavailable. Unsynced changes may be lost if this page closes.';
+  actor='urban-castle-user';
+  cloudSession={id:'urban-castle-session',workspace:'urban-castle',access:'',refresh:'',expires:Number.MAX_SAFE_INTEGER};
+  queueKey='queue:urban-castle';
+  queue=await readStorage(queueKey)||[];
+  online=navigator.onLine!==false;
+  const cached=await readStorage('snapshot:urban-castle');
+  try {
+    shared=await pullEmbedded();
+    storageWarning='';
+  } catch(error) {
+    if(validEmbeddedState(cached)) shared=cached;
+    storageWarning='Offline. Showing the latest Work Register saved on this device.';
+    updateCloudRoster([{user_id:actor,display_name:'Urban Castle user',role:'admin',active:true}]);
+  }
+  recompute();
+  if(mergeSharedChatWorkSeed()) await rememberQueue();
+  grantCloudAccess();
+  refreshView(true);
+  if(online) void sync();
+}
+
+async function boot() { await (embeddedRegister ? bootEmbeddedRegister() : bootCloud()); }
+
+const workbookColumns = ['Client', 'Update', 'Status', 'Pinned', 'Assigned To', 'Reminder At', 'Reminder Note'];
+const xmlEscape = value => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f&<>"']/g, character => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'
+})[character] || '');
+const xmlHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const officeRelations = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const packageRelations = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const sheetNamespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+function workbookRows(state) {
+  return [workbookColumns, ...state.records.flatMap(record => {
+    const updates = record.updates.filter(isVisible);
+    return (updates.length ? updates : [null]).map(update => [
+      record.name, update?.text || '', record.done ? 'Completed' : 'Pending', record.pinned ? 'Yes' : '',
+      record.assigned, update?.reminder?.at || '', update?.reminder?.note || ''
+    ]);
+  })];
+}
+
+function makeWorkbook(state, rows = workbookRows(state)) {
+  const zip = new JSZip();
+  const rowMarkup = rows.map((row, index) => {
+    const number = index + 1;
+    const cells = row.map((cell, column) => '<c r="' + String.fromCharCode(65 + column) + number + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEscape(cell) + '</t></is></c>').join('');
+    return '<row r="' + number + '">' + cells + '</row>';
+  }).join('');
+  zip.file('[Content_Types].xml', xmlHeader + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+  zip.file('_rels/.rels', xmlHeader + '<Relationships xmlns="' + packageRelations + '"><Relationship Id="rId1" Type="' + officeRelations + '/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  zip.file('xl/workbook.xml', xmlHeader + '<workbook xmlns="' + sheetNamespace + '" xmlns:r="' + officeRelations + '"><sheets><sheet name="Work Register" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  zip.file('xl/_rels/workbook.xml.rels', xmlHeader + '<Relationships xmlns="' + packageRelations + '"><Relationship Id="rId1" Type="' + officeRelations + '/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+  zip.file('xl/worksheets/sheet1.xml', xmlHeader + '<worksheet xmlns="' + sheetNamespace + '"><cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="2" width="49" customWidth="1"/><col min="3" max="7" width="23" customWidth="1"/></cols><sheetData>' + rowMarkup + '</sheetData><autoFilter ref="A1:G' + rows.length + '"/></worksheet>');
+  return zip.generateAsync({type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression: 'DEFLATE'});
+}
+
+function parseCsv(source) {
+  const text = source.replace(/^\ufeff/, '');
+  const header = text.split(/\r?\n/, 1)[0];
+  const separator = header.includes('\t') ? '\t' : header.includes(',') ? ',' : ';';
+  let rows = [], row = [], value = '', quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === '"') {
+      if (quoted && text[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else if (quoted || !value) quoted = !quoted;
+      else value += character;
+    } else if (!quoted && character === separator) {
+      row.push(value);
+      value = '';
+    } else if (!quoted && (character === '\n' || character === '\r')) {
+      if (character === '\r' && text[index + 1] === '\n') index += 1;
+      rows.push([...row, value]);
+      row = [];
+      value = '';
+    } else value += character;
+  }
+  if (quoted) throw Error('The CSV contains a quotation mark without a matching close.');
+  if (value || row.length) rows.push([...row, value]);
+  return rows;
+}
+
+const tags = (node, localName) => Array.from(node?.getElementsByTagNameNS('*', localName) || []);
+async function xmlFile(zip, path) {
+  const file = zip.file(path);
+  if (!file) return null;
+  const document = new DOMParser().parseFromString(await file.async('string'), 'application/xml');
+  if (tags(document, 'parsererror').length) throw Error('The workbook contains invalid XML.');
+  return document;
+}
+
+function columnNumber(reference) {
+  const letters = reference?.match(/^[A-Z]+/i)?.[0]?.toUpperCase();
+  if (!letters) return null;
+  return Array.from(letters).reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64, 0) - 1;
+}
+
+async function readWorkbook(file) {
+  if (file.size > 20000000) throw Error('Choose an Excel or CSV file under 20 MB for this prototype.');
+  if (/\.(csv|tsv)$/i.test(file.name)) return parseCsv(await file.text());
+  if (!/\.xlsx$/i.test(file.name)) throw Error('Choose an .xlsx, .csv, or .tsv file.');
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const workbook = await xmlFile(zip, 'xl/workbook.xml');
+  const relations = await xmlFile(zip, 'xl/_rels/workbook.xml.rels');
+  const tab = tags(workbook, 'sheet')[0];
+  const relationId = tab?.getAttributeNS(officeRelations, 'id') || tab?.getAttribute('r:id');
+  const relationship = tags(relations, 'Relationship').find(item => item.getAttribute('Id') === relationId);
+  const target = relationship?.getAttribute('Target') || 'worksheets/sheet1.xml';
+  const path = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+  const sheet = await xmlFile(zip, path);
+  if (!sheet) throw Error('The first worksheet could not be opened.');
+  const strings = tags(await xmlFile(zip, 'xl/sharedStrings.xml'), 'si')
+    .map(item => tags(item, 't').map(text => text.textContent).join(''));
+  return tags(sheet, 'row').map(row => {
+    const cells = [];
+    tags(row, 'c').forEach((cell, index) => {
+      const column = columnNumber(cell.getAttribute('r')) ?? index;
+      if (column > 255) return;
+      const type = cell.getAttribute('t');
+      const value = tags(cell, 'v')[0]?.textContent || '';
+      cells[column] = type === 's' ? strings[Number(value)] || ''
+        : type === 'inlineStr' ? tags(cell, 't').map(item => item.textContent).join('')
+        : value;
+    });
+    return cells;
+  });
+}
+
+function importedReminder(date, note) {
+  if (!date) return null;
+  const number = Number(date);
+  const recognized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(date)
+    ? fromIndiaInput(date)
+    : Number.isFinite(number) && number >= 30000 && number < 100000
+      ? new Date(Date.UTC(1899, 11, 30) + number * 86400000 - 19800000).toISOString()
+      : date;
+  if (!Number.isFinite(Date.parse(recognized))) return null;
+  return {id: makeId(), at: new Date(recognized).toISOString(), note, owner: actor};
+}
+
+function importRecords(table) {
+  if (table.length > 10001) throw Error('Import up to 10,000 rows at a time.');
+  const headerIndex = table.findIndex(row => row.some(value => normalize(value)));
+  if (headerIndex < 0) throw Error('The worksheet is empty.');
+  const headers = table[headerIndex].map(normalize);
+  const column = (...names) => headers.findIndex(value => names.includes(value));
+  const clientColumn = column('client', 'client name', 'party', 'party name', 'customer', 'customer name');
+  const updateColumn = column('update', 'work', 'follow-up', 'description', 'remarks', 'task');
+  const statusColumn = column('status');
+  const pinnedColumn = column('pinned', 'pin');
+  const assigneeColumn = column('assigned to', 'assignee', 'staff');
+  const dateColumn = column('reminder at', 'reminder date');
+  const noteColumn = column('reminder note');
+  if (clientColumn < 0 || updateColumn < 0) throw Error('Include Client and Update headings in the first worksheet.');
+  const clients = new Map();
+  let lastClient = '';
+  for (const row of table.slice(headerIndex + 1)) {
+    if (!row.some(value => normalize(value))) continue;
+    const name = String(row[clientColumn] || lastClient).trim();
+    const text = String(row[updateColumn] ?? '').trim();
+    if (!name) continue;
+    lastClient = name;
+    const key = normalize(name);
+    if (!clients.has(key)) {
+      const assigned = people.find(person => normalize(personName(person)) === normalize(row[assigneeColumn]) || person === row[assigneeColumn]) || '';
+      const entry = makeRecord(name, [], assigned);
+      entry.done = ['completed', 'complete', 'done', 'true', '1'].includes(normalize(row[statusColumn]));
+      entry.pinned = ['yes', 'true', '1', 'pinned'].includes(normalize(row[pinnedColumn]));
+      clients.set(key, entry);
+    }
+    const entry = clients.get(key);
+    if (text && !entry.updates.some(update => normalize(update.text) === normalize(text))) {
+      const reminder = importedReminder(String(row[dateColumn] ?? '').trim(), String(row[noteColumn] ?? '').trim());
+      entry.updates.push(makeUpdate(text, [], reminder));
+    }
+  }
+  if (!clients.size) throw Error('The worksheet contains no work rows.');
+  return [...clients.values()];
+}
+
+const mediaKey = id => 'file:' + cloudNamespace() + ':' + id;
+const backupSchema = 'work-register-backup-v1';
+
+async function makeBackup(state) {
+  const zip = new JSZip();
+  zip.file('register.json', JSON.stringify({format: backupSchema, createdAt: isoNow(), records: state.records, audit: state.audit}, null, 2));
+  const media = new Map(state.records.flatMap(record => record.updates.flatMap(update =>
+    update.media.filter(file => !file.sample).map(file => [file.id, file])
+  )));
+  for (const [id, metadata] of media) {
+    const blob = await getCloudOriginal(metadata);
+    if (!blob) throw Error('The original attachment is unavailable: ' + metadata.name);
+    zip.file('media/' + id, await blob.arrayBuffer());
+  }
+  return zip.generateAsync({type: 'blob', mimeType: 'application/zip', compression: 'STORE'});
+}
+
+function cleanBackupRecords(source) {
+  if (!Array.isArray(source) || source.length > 10000) throw Error('The backup has an invalid register.');
+  const ids = new Set();
+  const safeId = value => {
+    if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw Error('Use a backup from a connected Work Register.');
+    return value;
+  };
+  const uniqueId = value => {
+    const id = safeId(value);
+    if (ids.has(id)) throw Error('The backup contains a duplicate entry identifier.');
+    ids.add(id);
+    return id;
+  };
+  return source.map(record => {
+    const name = String(record?.name || '').trim();
+    if (!name || !Array.isArray(record.updates)) throw Error('The backup contains an invalid client.');
+    return {
+      id: uniqueId(record.id), name, done: record.done === true, pinned: record.pinned === true,
+      assigned: people.includes(record.assigned) ? record.assigned : '',
+      updates: record.updates.map(update => ({
+        id: uniqueId(update.id), text: String(update.text ?? ''),
+        reminder: update.reminder?.at && Number.isFinite(Date.parse(update.reminder.at)) ? {
+          id: safeId(update.reminder.id), at: new Date(update.reminder.at).toISOString(),
+          note: String(update.reminder.note || ''), owner: people.includes(update.reminder.owner) ? update.reminder.owner : actor
+        } : null,
+        media: Array.isArray(update.media) ? update.media.map(file => ({
+          id: safeId(file.id), name: String(file.name || 'Attachment'), type: String(file.type || ''),
+          sample: ['jali','estimate'].includes(file.sample) ? file.sample : undefined
+        })) : []
+      }))
+    };
+  });
+}
+
+async function openBackup(file) {
+  if (file.size > 250000000) throw Error('Choose a backup under 250 MB for this prototype.');
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const descriptor = zip.file('register.json');
+  if (!descriptor) throw Error('This archive has no Work Register backup.');
+  const contents = JSON.parse(await descriptor.async('string'));
+  if (contents.format !== backupSchema) throw Error('This backup format is unsupported.');
+  const audit = (Array.isArray(contents.audit) ? contents.audit : []).filter(entry =>
+    entry && /^[A-Za-z0-9-]{1,80}$/.test(entry.id) && people.includes(entry.actor) &&
+    Number.isFinite(Date.parse(entry.at)) && typeof entry.action === 'string'
+  ).map(entry => ({
+    id: entry.id, at: new Date(entry.at).toISOString(), actor: entry.actor, type: entry.type, action: entry.action,
+    client: String(entry.client || ''), recordId: entry.recordId, updateId: entry.updateId,
+    field: entry.field, prior: entry.prior, next: entry.next
+  }));
+  return {zip, records: cleanBackupRecords(contents.records), audit};
+}
+
+async function restoreMedia(backup) {
+  const records = clone(backup.records);
+  const remap = new Map();
+  for (const record of records) for (const update of record.updates) for (const media of update.media) {
+    if (media.sample) continue;
+    if (!remap.has(media.id)) {
+      const item = backup.zip.file('media/' + media.id);
+      if (!item) throw Error('A file is missing from the backup: ' + media.name);
+      const replacement = makeId();
+      const original=new Blob([await item.async('uint8array')],{type:media.type});
+      await writeStorage(mediaKey(replacement),original);
+      remap.set(replacement,original.size);
+      remap.set(media.id, replacement);
+    }
+    media.id = remap.get(media.id);
+    media.size = remap.get(media.id);
+  }
+  return records;
+}
+
+const toolNames = embeddedRegister
+  ? {team: 'Workspace', sync: 'Sync', activity: 'Activity', files: 'Files', alerts: 'Notifications'}
+  : {team: 'Team', sync: 'Sync', activity: 'Activity', files: 'Files', alerts: 'Notifications'};
+let currentTool = null;
+let myWork = false;
+let assignmentRecordId = null;
+let stagedImport = null;
+let stagedBackup = null;
+let toolsBusy = false;
+let testNotice = null;
+const readNoticeSet = new Set(JSON.parse(safeSession.read('read-notices') || '[]'));
+const deviceShown = new Set();
+const timeText = value => value ? inIndia.format(new Date(value)) + ' IST' : 'No date';
+const displayValue = value => typeof value === 'object'
+  ? (value?.at ? timeText(value.at) : 'None')
+  : typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value || 'Empty');
+
+function selectPeople(selected, allowUnassigned = false) {
+  const options = allowUnassigned ? ['', ...people] : people;
+  return options.map(person => '<option value="' + escape(person) + '"' +
+    (person === selected ? ' selected' : '') + '>' + escape(person ? personName(person) : 'Unassigned') + '</option>').join('');
+}
+
+function teamTools() {
+  if (embeddedRegister) return '<h3>Urban Castle workspace</h3><p class="secondary">No separate Work Register sign-in is required. Work and text updates sync across every device signed in to this workspace.</p>';
+  const record = recordAt(working, assignmentRecordId) || working.records[0];
+  const rows = working.records.map(item => '<option value="' + escape(item.id) + '"' +
+    (item.id === record?.id ? ' selected' : '') + '>' + escape(item.name) + '</option>').join('');
+  const chosen = record?.assigned || '';
+  return [
+    '<h3>Team access</h3><p>' + escape(personName(actor)) + '</p>' + toolButton('cloud-signout','Sign out'),
+    '<p class="secondary">Every profile opens the common register. Admin manages assignments, recovery and file transfers.</p>',
+    '<label class="check-line"><input type="checkbox" class="my-work"' + (myWork ? ' checked' : '') + '>Show only my assigned work</label>',
+    isAdmin() ? '<form data-form="cloud-enrol"><h3>Approve staff access</h3><label>Name<input name="label" maxlength="120" required></label><label>Email<input name="email" type="email" required></label><div class="actions"><button data-action="submit-form" type="button" class="primary">Approve access</button></div></form>' : '',
+    isAdmin() && rows ? '<form data-form="assign"><h3>Assign work</h3><label>Client<select name="record">' + rows +
+      '</select></label><label>Assignee<select name="assignee">' + selectPeople(chosen, true) +
+      '</select></label><div class="actions"><button type="button" data-action="submit-form" class="primary cursor-interaction">Save assignment</button></div></form>' : ''
+  ].join('');
+}
+
+function syncTools() {
+  const conflicts = queue.filter(item => item.conflict);
+  const queued = queue.length - conflicts.length;
+  const conflictItems = conflicts.map(item => {
+    const client = recordAt(shared, item.recordId)?.name || item.record?.name || 'Work record';
+    const values = item.conflict.unavailable
+      ? '<p class="secondary">' + escape(item.conflict.reason) + '</p>'
+      : '<p>Yours Â· ' + escape(displayValue(item.value)) + '</p><p>Teammate Â· ' + escape(displayValue(item.conflict.current)) + '</p>';
+    const controls = item.conflict.unavailable
+      ? toolButton('conflict-theirs', 'Dismiss queued change', item.id)
+      : toolButton('conflict-mine', 'Keep mine', item.id) + toolButton('conflict-theirs', 'Keep teammateâ€™s', item.id) +
+        (item.field === 'text' && item.value ? toolButton('conflict-both', 'Keep both', item.id) : '');
+    return '<li><strong>' + escape(client) + '</strong>' + values + '<div class="actions">' + controls + '</div></li>';
+  }).join('');
+  return [
+    '<h3>' + (online ? 'Online mode' : 'Offline mode') + '</h3>',
+    '<p class="secondary">' + queued + ' queued Â· ' + conflicts.length + ' conflicts</p>',
+    '<div class="actions">' + (embeddedRegister
+      ? toolButton('retry-sync', online ? 'Sync now' : 'Reconnect and sync')
+      : toolButton('toggle-online', online ? 'Go offline' : 'Reconnect and sync') +
+        (online && queued ? toolButton('retry-sync', 'Retry sync') : '')) + '</div>',
+    database ? '<p class="secondary">Offline edits sync back to the shared register when online.</p>' : '',
+    conflicts.length ? '<h3>Resolve conflicts</h3><ul class="tool-list">' + conflictItems + '</ul>' : ''
+  ].join('');
+}
+
+function activityTools() {
+  const log = (isAdmin() ? working.audit : working.audit.filter(entry => entry.actor === actor)).slice().reverse();
+  const items = log.map(entry => {
+    const record = recordAt(working, entry.recordId);
+    const update = updateAt(record, entry.updateId);
+    const canRestore = isAdmin() && entry.field === 'text' && typeof entry.prior === 'string' &&
+      update && update.text !== entry.prior;
+    return '<li><strong>' + escape(entry.action) + '</strong>' + (entry.client ? ' Â· ' + escape(entry.client) : '') +
+      '<p class="secondary">' + escape(personName(entry.actor)) + ' Â· ' + escape(timeText(entry.at)) + '</p>' +
+      (entry.field === 'text' ? '<p>' + escape(entry.prior || 'Empty') + ' â†’ ' + escape(entry.next || 'Empty') + '</p>' : '') +
+      (canRestore ? toolButton('recover-update', 'Restore earlier text', entry.id) : '') + '</li>';
+  }).join('');
+  return '<h3>Activity and recovery</h3>' +
+    (items ? '<ul class="tool-list">' + items + '</ul>' : '<p class="secondary">Edits, assignments and completions appear here with the profile and time.</p>') +
+    (isAdmin() && working.recoveries.length ? '<h3>Before backup restores</h3><ul class="tool-list">' +
+      working.recoveries.map(item => '<li><p>' + escape(timeText(item.at)) + ' Â· ' + item.records.length +
+        ' clients</p>' + toolButton('stage-recovery', 'Review recovery snapshot', item.id) + '</li>').join('') + '</ul>' : '');
+}
+
+function filesTools() {
+  if (!isAdmin()) return '<h3>Files</h3><p class="secondary">Sign in as Admin to use Excel import, export and backup recovery.</p>';
+  const controls = '<div class="actions">' + toolButton('import-excel', 'Import Excel or CSV') +
+    (chatPreview ? '' : toolButton('export-excel', 'Export Excel') + toolButton('excel-template', 'Download Excel template')) + '</div>';
+  const insertion = stagedImport ? '<h3>Review Excel import</h3><p>' + stagedImport.length + ' clients Â· ' +
+    stagedImport.reduce((total, item) => total + item.updates.length, 0) + ' updates</p><p class="secondary">Rows for existing clients add new updates. Existing updates and attachments are kept.</p><div class="actions">' +
+    toolButton('confirm-import', 'Import rows') + toolButton('cancel-stage', 'Cancel') + '</div>' : '';
+  const backups = '<h3>Backup</h3><p class="secondary">' + (chatPreview
+    ? 'Open the Chrome version to download Excel files, templates and backups.'
+    : 'A backup includes register history and original attachments.') + '</p><div class="actions">' +
+    (chatPreview ? '' : toolButton('export-backup', 'Download backup')) + toolButton('restore-backup', 'Open backup') + '</div>';
+  const restoration = stagedBackup ? '<h3>Review restore</h3><p>' + stagedBackup.records.length +
+    ' clients will be merged into the register. Changes to existing entries are recorded in Activity.</p><div class="actions">' +
+    toolButton('confirm-restore', 'Restore register') + toolButton('cancel-stage', 'Cancel') + '</div>' : '';
+  return '<h3>Excel</h3>' + controls + insertion + backups + restoration;
+}
+
+function alertItems() {
+  const due = working.records.filter(record => !record.done).flatMap(record => record.updates.flatMap(update => {
+    const reminder = update.reminder;
+    if (!reminder || Date.parse(reminder.at) > Date.now() ||
+      reminder.owner !== actor) return [];
+    return [{id: 'reminder:' + reminder.id, title: record.name + ' Â· ' + (update.text || 'Attachment'),
+      detail: reminder.note || 'Work reminder', at: reminder.at, recordId: record.id}];
+  }));
+  const assignments = working.audit.filter(entry => entry.field === 'assigned' && entry.actor !== actor && entry.next === actor)
+    .map(entry => ({id: 'assignment:' + entry.id, title: 'Work assigned Â· ' + entry.client, detail: 'Assigned by ' + personName(entry.actor), at: entry.at, recordId: entry.recordId}));
+  return [...(testNotice ? [testNotice] : []), ...due, ...assignments].sort((first, second) => second.at.localeCompare(first.at));
+}
+
+function alertsTools() {
+  const items = alertItems();
+  const pending = items.filter(item => !readNoticeSet.has(item.id));
+  return '<h3>Notifications</h3><p class="secondary">Reminders and assignments appear while the prototype is open.</p><div class="actions">' +
+    toolButton('test-alert', 'Show a test notification') + (chatPreview ? '' : toolButton('enable-alerts', 'Enable device notifications')) +
+    (pending.length ? toolButton('read-alerts', 'Mark all read') : '') + '</div>' +
+    (items.length ? '<ul class="tool-list">' + items.map(item => '<li><strong>' + escape(item.title) +
+      '</strong><p>' + escape(item.detail) + '</p><p class="secondary">' +
+      escape(timeText(item.at)) + (readNoticeSet.has(item.id) ? '' : ' Â· Unread') + '</p>' +
+      (item.recordId ? toolButton('locate-record', 'Find work', item.recordId) : '') + '</li>').join('') +
+      '</ul>' : '<p class="secondary">No due reminders or new assignments.</p>');
+}
+
+const toolViews = {team: teamTools, sync: syncTools, activity: activityTools, files: filesTools, alerts: alertsTools};
+
+function renderTools() {
+  menuButton.setAttribute('aria-expanded', String(Boolean(currentTool)));
+  toolPanel.hidden = !currentTool;
+  if (!currentTool) {
+    toolPanel.innerHTML = '';
+    return;
+  }
+  const tabs = Object.entries(toolNames).map(([id, name]) => '<button class="cursor-interaction" type="button" data-tool="' + id +
+    '"' + (id === currentTool ? ' aria-current="page"' : '') + '>' + name + '</button>').join('');
+  toolPanel.innerHTML = '<nav class="tools-nav" aria-label="Register tools">' + tabs + '</nav><section class="tool-body" aria-label="' +
+    toolNames[currentTool] + '">' + toolViews[currentTool]() + '</section>';
+}
+
+function updateSignals(allowDeviceNotification = false) {
+  const count = alertItems().filter(item => !readNoticeSet.has(item.id));
+  menuCount.hidden = !count.length;
+  menuCount.textContent = count.length ? String(count.length) : '';
+  const conflicts = queue.filter(item => item.conflict).length;
+  const notices = [storageWarning, !online ? 'Offline Â· ' + queue.length + ' queued' : syncing ? 'Savingâ€¦' : queue.length ? queue.length + ' change' + (queue.length===1 ? '' : 's') + ' waiting to sync' : 'Saved', conflicts ? conflicts + ' changes to resolve' : ''].filter(Boolean);
+  connectionNote.hidden = !notices.length;
+  connectionNote.textContent = notices.join(' Â· ');
+  if (window.WorkAndroid) { syncNativeReminders(); return; }
+  if (allowDeviceNotification && globalThis.Notification?.permission === 'granted') {
+    for (const item of count) {
+      if (deviceShown.has(item.id)) continue;
+      try {
+        new Notification(item.title, {body: item.detail, tag: item.id});
+        deviceShown.add(item.id);
+      } catch {
+        deviceShown.add(item.id);
+      }
+    }
+  }
+}
+
+function selectTool(tool) {
+  closeEdit();
+  currentTool = tool;
+  refreshView(true);
+}
+
+
+
+async function runTool(action, id) {
+  if (toolsBusy) return;
+  if (action === 'cloud-signout') return signOutCloud();
+  if (action === 'toggle-online') {
+    if (embeddedRegister) return;
+    closeEdit();
+    if (navigator.onLine === false) return showMessage('Reconnect your device to sync pending changes.');
+    online = !online;
+    safeSession.write('offline', online ? 'no' : 'yes');
+    refreshView(true);
+    if (online) await sync();
+    return;
+  }
+  if (action === 'retry-sync') return sync();
+  if (action.startsWith('conflict-')) return resolveConflict(id, action.slice('conflict-'.length));
+  if (action === 'test-alert') {
+    testNotice = {id: makeId(), title: 'Work reminder', detail: 'Demo Â· Follow up on the CNC Jali estimate.', at: isoNow()};
+    updateSignals(true);
+    refreshView(true);
+    return;
+  }
+  if (action === 'enable-alerts') {
+    if (window.WorkAndroid) { WorkAndroid.enableReminders(); return; }
+    if (!globalThis.Notification?.requestPermission) return showMessage('In-app notifications are available here.');
+    const permission = await Notification.requestPermission();
+    if (permission === 'granted') {
+      try {
+        new Notification('Work Register', {body: 'Device notifications are enabled while this prototype is open.'});
+        return showMessage('A device test notification was sent.');
+      } catch {
+        return showMessage('This browser requires an installed app for device notifications. You can use in-app reminders.');
+      }
+    }
+    return showMessage('In-app notifications are available here.');
+  }
+  if (action === 'read-alerts') {
+    for (const item of alertItems()) readNoticeSet.add(item.id);
+    safeSession.write('read-notices', JSON.stringify([...readNoticeSet]));
+    return refreshView(true);
+  }
+  if (action === 'locate-record') {
+    search.value = recordAt(working, id)?.name || '';
+    filter = 'all';
+    myWork = false;
+    return selectTool(null);
+  }
+  if (!isAdmin()) return;
+  if (action === 'recover-update') {
+    const entry = working.audit.find(item => item.id === id);
+    const record = recordAt(working, entry?.recordId);
+    const update = updateAt(record, entry?.updateId);
+    if (update && typeof entry.prior === 'string') changeField(record, update, 'text', entry.prior, {recovery: true});
+    return refreshView(true);
+  }
+  if (action === 'stage-recovery') {
+    const snapshot = working.recoveries.find(item => item.id === id);
+    if (!snapshot) return;
+    stagedBackup = {records: snapshot.records};
+    return selectTool('files');
+  }
+  if (action === 'cancel-stage') {
+    stagedBackup = null;
+    stagedImport = null;
+    return refreshView(true);
+  }
+  if (action === 'import-excel') return fileChooser(importInput, '.xlsx,.csv,.tsv');
+  if (action === 'restore-backup') return fileChooser(restoreInput, '.zip,application/zip');
+  if (action === 'confirm-import' && stagedImport) {
+    enqueue(operation('excel', {records: stagedImport}));
+    stagedImport = null;
+    showMessage('Register rows imported.');
+    return refreshView(true);
+  }
+  toolsBusy = true;
+  try {
+    if (action === 'export-excel') {
+      download(await makeWorkbook(working), 'Work-Register.xlsx');
+    } else if (action === 'excel-template') {
+      download(await makeWorkbook(working, [workbookColumns, ['Sample client', 'Site visit', 'Pending', '', 'Staff 01', '', '']]), 'Work-Register-Template.xlsx');
+    } else if (action === 'export-backup') {
+      download(await makeBackup(working), 'Work-Register-Backup-' + toIndiaInput(isoNow()).slice(0, 10) + '.zip');
+    } else if (action === 'confirm-restore' && stagedBackup) {
+      const records = stagedBackup.zip ? await restoreMedia(stagedBackup) : stagedBackup.records;
+      const audit = stagedBackup.audit || [];
+      enqueue(operation('restore', {records, importedAudit: audit}));
+      stagedBackup = null;
+      drafts.clear();
+      panel = null;
+      search.value = '';
+      filter = 'all';
+      myWork = false;
+      showMessage('Register restored. The previous register is in Activity.');
+      refreshView(true);
+    }
+  } finally {
+    toolsBusy = false;
+  }
+}
+
+const root = document.getElementById('work-register-complete');
+if (new URLSearchParams(window.location.search).get('embedded') === '1') {
+  root.classList.add('embedded-layout');
+  document.documentElement.classList.add('work-register-embedded');
+  document.body.classList.add('work-register-embedded');
+}
+const recordsArea = root.querySelector('.records');
+const search = root.querySelector('.search');
+const addForm = root.querySelector('.add-form');
+const addButton = root.querySelector('.add-button');
+const newWorkPanel = root.querySelector('.new-work-panel');
+const attachmentInput = root.querySelector('.attachment-input');
+const importInput = root.querySelector('.import-input');
+const restoreInput = root.querySelector('.restore-input');
+const menuButton = root.querySelector('.menu-button');
+const menuCount = root.querySelector('.menu-count');
+const toolPanel = root.querySelector('.tools');
+const connectionNote = root.querySelector('.connection-note');
+const notice = root.querySelector('.notice');
+const chatPreview = root.dataset?.surface === 'chat';
+let filter = 'all';
+let editing = null;
+let saveTimer = null;
+let panel = null;
+let fileTarget = null;
+let audioCapture = null;
+let activeMedia = null;
+let swipeStart = null;
+let appReady = false;
+let activePress = null;
+let endPressTimer = null;
+let deferredRender = null;
+const drafts = new Map();
+const newWorkRecord = makeRecord('', [], '', 'new-work');
+
+const escape = text => String(text ?? '').replace(/[&<>"']/g, mark => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[mark]);
+const icon = (name, fallback) => '<i data-lucide="' + name + '" aria-hidden="true">' + fallback + '</i>';
+const iconButton = (action, label, name, fallback, kind = '') =>
+  '<button class="icon-button cursor-interaction ' + kind + '" type="button" data-action="' + action + '" aria-label="' +
+  label + '">' + icon(name, fallback) + '</button>';
+const toolButton = (action, label, id = '') => '<button type="button" class="tool-button cursor-interaction" data-action="' +
+  action + '"' + (id ? ' data-id="' + escape(id) + '"' : '') + '>' + escape(label) + '</button>';
+const arrow = '<span class="arrow" aria-hidden="true">â†’</span>';
+
+function draftFor(record) {
+  if (!drafts.has(record.id)) drafts.set(record.id, makeUpdate(''));
+  return drafts.get(record.id);
+}
+
+function workTarget(element) {
+  const record = recordForId(element.closest('[data-record]')?.dataset.record);
+  const id = element.closest('[data-update]')?.dataset.update;
+  return {record, update: record && (id === 'draft' ? draftFor(record) : updateAt(record, id))};
+}
+
+const recordForId = id => id === newWorkRecord.id ? newWorkRecord : recordAt(working, id);
+
+function showMessage(text) {
+  notice.textContent = text;
+  notice.hidden = !text;
+}
+
+function reportStorageFailure(error) {
+  storageWarning = 'Storage error Â· Pending changes are kept in this session.';
+  if (appReady) {
+    showMessage(error?.message || 'Browser storage could not be accessed.');
+    updateSignals();
+  }
+}
+
+function updateMarkup(record, update, addArrow) {
+  const active = editing?.recordId === record.id && editing.updateId === update.id;
+  const phrase = active
+    ? '<input class="editor" value="' + escape(editing.value) + '" aria-label="Edit update" enterkeyhint="done">'
+    : '<button class="phrase cursor-interaction" type="button" data-action="edit">' + escape(update.text || 'Attachment') + '</button>';
+  return '<span class="update" data-update="' + escape(update.id) + '"><span class="chunk">' + (addArrow ? arrow : '') + phrase +
+    '</span>' + (active ? iconButton('attachments', 'Attach media to update', 'paperclip', 'ğŸ“') : '') +
+    (update.media.length && !active ? iconButton('attachments', 'View attachments', 'images', 'â–£', 'attachment') : '') +
+    (active || update.reminder ? iconButton('reminder', 'Set reminder', 'bell', 'â™§', 'reminder') : '') + '</span>';
+}
+
+function composerMarkup(record) {
+  const draft = draftFor(record);
+  return '<form class="compose" data-form="append" data-update="draft">' +
+    '<button type="button" data-action="submit-form" class="arrow cursor-interaction" aria-label="Save new update">â†’</button><div class="oval">' +
+    '<input class="draft" aria-label="Add update for ' + escape(record.name) + '" value="' + escape(draft.text) + '" enterkeyhint="done">' +
+    iconButton('attachments', draft.media.length ? 'View draft attachments' : 'Attach media to new update', 'paperclip', 'ğŸ“', draft.media.length ? 'attachment' : '') +
+    '</div>' + iconButton('voice', 'Voice input', 'mic', 'ğŸ™') + '</form>';
+}
+
+function attachmentPanel(update) {
+  const file = update.media[panel.index];
+  const position = file ? '<div class="panel-heading"><strong>' + escape(file.name) + '</strong>' +
+    '<span class="secondary media-position">' + (panel.index + 1) + ' / ' + update.media.length + '</span></div>' : '';
+  const preview = file ? '<div class="file-preview' + (panel.zoom ? ' zoomed' : '') + '" aria-label="Attachment preview"></div>' : '';
+  const navigation = update.media.length > 1 ? toolButton('previous-media', 'Previous') + toolButton('next-media', 'Next') : '';
+  const zoom = file && safeMediaKind(file) === 'image' ? toolButton('zoom', panel.zoom ? 'Fit image' : 'Zoom image') : '';
+  const output = file && !chatPreview ? toolButton('download-media', 'Download original') + toolButton('open-media', 'Open externally') +
+    toolButton('share-media', 'Share file') : '';
+  const capture = chatPreview ? '<p class="secondary">Use the Chrome version for recording, sharing and original-file downloads.</p>' :
+    toolButton('take-photo', 'Camera') + toolButton('capture-video', 'Record video') +
+    toolButton('capture-audio', audioCapture ? 'Finish audio recording' : 'Record audio');
+  return '<div class="panel-heading"><strong>Attachments</strong>' + iconButton('close-panel', 'Close panel', 'x', 'Ã—') +
+    '</div>' + position + preview + (file ? '<div class="actions">' + navigation + zoom + output + '</div>' : '') +
+    '<div class="actions">' + toolButton('choose-files', 'Choose files') + capture + '</div>';
+}
+
+function reminderPanel(update) {
+  const reminder = update.reminder;
+  return '<form data-form="reminder"><div class="panel-heading"><strong>Set reminder</strong>' +
+    iconButton('close-panel', 'Close panel', 'x', 'Ã—') + '</div><p class="secondary">' + escape(update.text || 'Attachment') +
+    '</p><label>Date and time (IST)<input name="when" type="datetime-local" value="' +
+    escape(toIndiaInput(reminder?.at)) + '" required></label><label>Reminder note (optional)<input name="note" value="' +
+    escape(reminder?.note) + '"></label><div class="actions"><button class="primary cursor-interaction" type="button" data-action="submit-form">Save reminder</button>' +
+    (reminder ? toolButton('remove-reminder', 'Remove reminder') : '') + '</div></form>';
+}
+
+const voiceModes = {
+  'en-IN': {label: 'English', language: 'en-IN', demo: 'Send the CNC Jali estimate to the client'},
+  'hi-IN': {label: 'Hindi', language: 'hi-IN', demo: 'à¤•à¤² à¤¸à¤¾à¤‡à¤Ÿ à¤ªà¤° à¤•à¤¾à¤® à¤¶à¥à¤°à¥‚ à¤¹à¥‹à¤—à¤¾'},
+  mixed: {label: 'Hinglish', language: 'hi-IN', demo: 'CNC Jali à¤•à¤¾ estimate à¤†à¤œ à¤­à¥‡à¤œà¤¨à¤¾ à¤¹à¥ˆ'}
+};
+let voiceMode = owns(voiceModes, safeSession.read('voice')) ? safeSession.read('voice') : 'mixed';
+let voiceCapture = null;
+
+function voicePanel() {
+  return '<div class="panel-heading"><strong>Voice input</strong>' +
+    iconButton('close-panel', 'Close panel', 'x', 'Ã—') + '</div><label>Dictation language<select class="voice-language">' +
+    Object.entries(voiceModes).map(([key, mode]) => '<option value="' + key + '"' + (key === voiceMode ? ' selected' : '') +
+      '>' + mode.label + '</option>').join('') + '</select></label><div class="actions">' +
+    (chatPreview ? '' : toolButton('start-voice', voiceCapture ? 'Stop listening' : 'Start listening')) +
+    toolButton('demo-voice', 'Try sample dictation') + '</div><p class="secondary" role="status">' +
+    escape(panel.voiceStatus || (chatPreview
+      ? 'Use your keyboardâ€™s microphone or open the Chrome version for live dictation.'
+      : 'Record up to 60 seconds. OpenAI will convert your speech into text.')) + '</p>';
+}
+
+function panelMarkup(record) {
+  if (panel?.recordId !== record.id) return '';
+  const update = panel.updateId === 'draft' ? draftFor(record) : updateAt(record, panel.updateId);
+  if (!update) return '';
+  const content = panel.mode === 'media' ? attachmentPanel(update) : panel.mode === 'reminder' ? reminderPanel(update) : voicePanel();
+  return '<section class="panel record-panel" data-update="' + escape(panel.updateId) + '">' + content + '</section>';
+}
+
+function rowMarkup(record) {
+  const name = escape(record.name);
+  const updates = record.updates.filter(update => isVisible(update) || (editing?.updateId === update.id && editing.recordId === record.id));
+  return '<article class="record' + (record.done ? ' completed' : '') + '" data-record="' + escape(record.id) + '">' +
+    '<div class="client"><label><input type="checkbox" aria-label="' + (record.done ? 'Reopen ' : 'Complete ') + name + '"' +
+    (record.done ? ' checked' : '') + '></label><button type="button" class="phrase cursor-interaction" data-action="pin" aria-label="' +
+    (record.pinned ? 'Unpin ' : 'Pin ') + name + '" aria-pressed="' + record.pinned + '">' +
+    name + (record.pinned ? icon('pin', 'ğŸ“Œ') : '') + '</button>' +
+    (record.assigned ? '<span class="assignment">' + escape(personName(record.assigned)) + '</span>' : '') +
+    '</div><div class="updates">' + updates.map((update, index) => updateMarkup(record, update, index > 0)).join('') +
+    (record.done ? '' : composerMarkup(record)) + '</div>' + panelMarkup(record) + '</article>';
+}
+
+function refreshView(full = true) {
+  if (!appReady) return;
+  if (activePress !== null) {
+    deferredRender = Boolean(deferredRender || full);
+    return;
+  }
+  full = Boolean(deferredRender || full);
+  deferredRender = null;
+  updateSignals();
+  newWorkPanel.innerHTML = addForm.hidden ? '' : panelMarkup(newWorkRecord);
+  const active = document.activeElement;
+  const liveFile = ['VIDEO','AUDIO','IFRAME'].includes(active?.tagName);
+  const preserveRows = !full && (editing || recordsArea.querySelector('.file-preview') ||
+    recordsArea.contains(active) && (active.matches('input, select') || liveFile));
+  const preserveTools = !full && toolPanel.contains(active) && active.matches('input, select');
+  if (!preserveTools) renderTools();
+  if (preserveRows) return;
+  const subject = working.records.filter(record => !myWork || record.assigned === actor);
+  const completed = subject.filter(record => record.done).length;
+  const counts = {all: subject.length, pending: subject.length - completed, completed};
+  root.querySelectorAll('[data-filter]').forEach(button => {
+    const key = button.dataset.filter;
+    button.querySelector('strong').textContent = counts[key];
+    button.setAttribute('aria-pressed', String(key === filter));
+  });
+  const term = normalize(search.value);
+  const visible = subject.filter(record => {
+    if (!(filter === 'all' || record.done === (filter === 'completed'))) return false;
+    return [record.name, record.assigned, ...record.updates.filter(isVisible).flatMap(update => [
+      update.text, ...update.media.map(item => item.name)
+    ])].some(value => normalize(value).includes(term));
+  }).sort((first, second) => recordOrder(first) - recordOrder(second));
+
+  recordsArea.innerHTML = visible.length ? visible.map(rowMarkup).join('') : '<p class="empty" role="status">No matching work.</p>';
+  if (typeof lucide !== 'undefined') lucide.createIcons?.({attrs: {width: 16, height: 16}});
+  void loadPreview().catch(error => showMessage(error.message));
+}
+
+function persistEdit(finish = false) {
+  clearTimeout(saveTimer);
+  if (!editing) return;
+  const {recordId, updateId, value, base} = editing;
+  const text = value.trim();
+  if (!text && !finish) return;
+  const record = recordAt(working, recordId);
+  const update = updateAt(record, updateId);
+  if (finish) editing = null;
+  else editing.base = text;
+  if (update && !equal(base, text)) changeField(record, update, 'text', text, {base, force: true});
+}
+
+function closeEdit() {
+  persistEdit(true);
+}
+
+function openEditor(record, update) {
+  closeEdit();
+  closeRecordPanel();
+  editing = {recordId: record.id, updateId: update.id, base: update.text, value: update.text};
+  refreshView(true);
+  const input = recordsArea.querySelector('.editor');
+  input?.focus();
+  input?.setSelectionRange(input.value.length, input.value.length);
+}
+
+function closeRecordPanel() {
+  if (voiceCapture?.recorder.state === 'recording') voiceCapture.recorder.stop();
+  if (audioCapture?.recorder.state === 'recording') audioCapture.recorder.stop();
+  panel = null;
+}
+
+function openRecordPanel(mode, record, update) {
+  if (!(editing?.recordId === record.id && editing.updateId === update.id)) closeEdit();
+  closeRecordPanel();
+  const updateId = drafts.get(record.id)?.id === update.id ? 'draft' : update.id;
+  panel = {mode, recordId: record.id, updateId, index: 0, zoom: false, voiceStatus: ''};
+  refreshView(true);
+}
+
+function fileChooser(input, accepts, capture = '') {
+  input.value = '';
+  input.accept = accepts;
+  if (capture) input.setAttribute('capture', capture);
+  else input.removeAttribute('capture');
+  input.click();
+}
+
+function fileSpec(record, update) {
+  return {recordId: record.id, updateId: update.id};
+}
+
+async function addFiles(target, files) {
+  if (!files.length) return;
+  const additions = [];
+  for (const file of files) {
+    const id = makeId();
+    await writeStorage(mediaKey(id), file);
+    additions.push({id, name: file.name, type: file.type, size: file.size});
+  }
+  const record = recordForId(target.recordId);
+  if (!record) return;
+  const draft = drafts.get(record.id);
+  const isDraft = draft?.id === target.updateId;
+  const update = isDraft ? draft : updateAt(record, target.updateId);
+  if (!update) return;
+  const first = update.media.length;
+  if (isDraft) update.media.push(...additions);
+  else enqueue(operation('media', {recordId: record.id, updateId: update.id, files: additions}));
+  panel = {mode: 'media', recordId: record.id, updateId: isDraft ? 'draft' : update.id, index: first, zoom: false};
+  refreshView(true);
+}
+
+function safeMediaKind(file) {
+  if (file.sample === 'jali' || /^image\/(png|jpeg|webp|gif|avif|bmp|heic|heif|tiff)$/i.test(file.type) ||
+    /\.(png|jpe?g|webp|gif|avif|bmp|heic|heif|tiff?)$/i.test(file.name)) return 'image';
+  if (file.sample === 'estimate' || file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) return 'pdf';
+  if (file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|3gp)$/i.test(file.name)) return 'video';
+  if (file.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|opus|amr)$/i.test(file.name)) return 'audio';
+  return 'document';
+}
+
+async function originalBlob(file) { return getCloudOriginal(file); }
+
+function releasePreview() {
+  if (activeMedia?.url) URL.revokeObjectURL(activeMedia.url);
+  activeMedia = null;
+}
+
+async function loadPreview() {
+  const preview = root.querySelector('.file-preview');
+  if (!preview || panel?.mode !== 'media') {
+    releasePreview();
+    return;
+  }
+  const record = recordForId(panel.recordId);
+  const update = panel.updateId === 'draft' ? draftFor(record) : updateAt(record, panel.updateId);
+  const file = update?.media[panel.index];
+  if (!file) return;
+  const blob = activeMedia?.id === file.id ? activeMedia.blob : await originalBlob(file);
+  if (!preview.isConnected) return;
+  if (!blob) {
+    preview.textContent = 'The original file is unavailable in this browser.';
+    return;
+  }
+  if (activeMedia?.id !== file.id) {
+    releasePreview();
+    activeMedia = {id: file.id, blob, url: null};
+  }
+  const kind = safeMediaKind(file);
+  if (kind === 'image') {
+    try {
+      const image = await createImageBitmap(blob);
+      if (!preview.isConnected) return image.close();
+      const canvas = document.createElement('canvas');
+      const ratio = Math.min(1, 1280 / Math.max(image.width, image.height));
+      canvas.width = Math.max(1, Math.round(image.width * ratio));
+      canvas.height = Math.max(1, Math.round(image.height * ratio));
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', file.name);
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      image.close();
+      preview.append(canvas);
+    } catch {
+      if (!preview.isConnected) return;
+      const image = document.createElement('img');
+      image.alt = file.name;
+      if (!activeMedia.url) activeMedia.url = URL.createObjectURL(blob);
+      image.src = activeMedia.url;
+      image.addEventListener('error', () => {
+        preview.textContent = chatPreview ? 'Open the Chrome version to view this image.' : 'Use Open externally to view this image.';
+      }, {once: true});
+      preview.append(image);
+    }
+  } else if (chatPreview && file.sample === 'estimate') {
+    preview.innerHTML = '<p><strong>CNC Jali estimate</strong> Â· Sample client</p><ul><li>CNC-cut decorative panel</li>' +
+      '<li>MS pipe frame</li><li>Site measurement and installation</li></ul><p class="secondary">Sample PDF summary</p>';
+  } else if (chatPreview && kind === 'pdf') {
+    preview.textContent = 'Open the Chrome version to view this file.';
+  } else if (kind === 'document') {
+    preview.textContent = chatPreview ? 'Open the Chrome version to view this file in a compatible app.' :
+      'Use Open externally or Share file to view in a compatible app.';
+  } else {
+    let source = blob;
+    if (kind === 'pdf') {
+      const header = await blob.slice(0, 1024).text();
+      if (!preview.isConnected) return;
+      if (!header.includes('%PDF-')) {
+        preview.textContent = 'This file does not have a readable PDF header.';
+        return;
+      }
+      source = blob.slice(0, blob.size, 'application/pdf');
+    }
+    if (!activeMedia.url) activeMedia.url = URL.createObjectURL(source);
+    const media = document.createElement(kind === 'pdf' ? 'iframe' : kind);
+    if (kind === 'pdf') {
+      if(window.WorkAndroid) { preview.textContent='Tap Open externally to preview the PDF.';return; }
+      media.title = file.name;
+    } else {
+      media.controls = true;
+      media.preload = 'metadata';
+      if (kind === 'video') media.playsInline = true;
+    }
+    media.src = activeMedia.url;
+    preview.append(media);
+    if (kind === 'pdf') {
+      const note = document.createElement('p');
+      note.className = 'secondary';
+      note.textContent = 'If the PDF stays blank, use Open externally.';
+      preview.append(note);
+    }
+  }
+}
+
+function download(blob, name) {
+  if (window.WorkAndroid) return nativeFile(blob,name,'save');
+  return useFileLink(blob, name, false);
+}
+
+function useFileLink(blob, name, open) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  if (open) {
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  } else link.download = name;
+  root.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+async function fileAction(action, update) {
+  const file = update.media[panel.index];
+  if (!file) return;
+  const blob = activeMedia?.id === file.id ? activeMedia.blob : await originalBlob(file);
+  if (!blob) return showMessage('The original file is unavailable.');
+  if (action === 'download-media') return download(blob, file.name);
+  if (window.WorkAndroid) return nativeFile(blob,file.name,action==='share-media'?'share':(safeMediaKind(file)==='pdf'?'pdf':'open'));
+  const data = {files: [new File([blob], file.name, {type: file.type || blob.type})]};
+  if (navigator.canShare?.(data)) {
+    try {
+      await navigator.share(data);
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  if (action === 'open-media' && safeMediaKind(file) !== 'document' &&
+    /^(image\/(png|jpeg|webp|gif|avif|bmp)|video\/[\w.-]+|audio\/[\w.-]+|application\/pdf)$/i.test(blob.type)) {
+    return useFileLink(blob, file.name, true);
+  }
+  download(blob, file.name);
+  showMessage('Open the downloaded file in an app on your device.');
+}
+
+function shiftMedia(direction) {
+  const recordPanel = root.querySelector('.record-panel');
+  const {update} = recordPanel ? workTarget(recordPanel) : {};
+  if (!update || update.media.length < 2) return;
+  panel.index = (panel.index + update.media.length + direction) % update.media.length;
+  panel.zoom = false;
+  refreshView(true);
+}
+
+async function toggleAudio(target) {
+  if (audioCapture) {
+    audioCapture.recorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showMessage('You can attach an audio file with Choose files.');
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    const recorder = new MediaRecorder(stream);
+    const chunks = [];
+    audioCapture = {recorder, target};
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = () => {
+      stream.getTracks().forEach(track => track.stop());
+      audioCapture = null;
+      const type = recorder.mimeType || 'audio/webm';
+      const extension = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+      if (chunks.length) void addFiles(target, [new File(chunks, 'Voice note.' + extension, {type})]).catch(handleError);
+      else refreshView(true);
+    };
+    recorder.start();
+    refreshView(true);
+  } catch {
+    stream?.getTracks().forEach(track => track.stop());
+    audioCapture = null;
+    showMessage('Microphone access is unavailable. Choose an audio file to attach it.');
+  }
+}
+
+function fillVoice(text, target) {
+  const record = recordForId(target.recordId);
+  if (!record || record.done) return;
+  const draft = draftFor(record);
+  draft.text = [draft.text.trim(), text.trim()].filter(Boolean).join(' ');
+  showMessage('Dictation added to the update box. Review it before saving.');
+  closeRecordPanel();
+  refreshView(true);
+  if (record === newWorkRecord) {
+    addForm.elements.update.value = draft.text;
+    addForm.elements.update.focus();
+  } else recordsArea.querySelector('[data-record="' + record.id + '"] .draft')?.focus();
+}
+
+async function startVoice() {
+  if (voiceCapture) {
+    if (voiceCapture.recorder.state === 'recording') voiceCapture.recorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    panel.voiceStatus = 'Microphone recording is unavailable in this browser.';
+    return refreshView(true);
+  }
+  const activePanel = panel;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    const recorder = new MediaRecorder(stream);
+    const chunks = [];
+    const timer = setTimeout(() => {
+      if (recorder.state === 'recording') recorder.stop();
+    }, 60000);
+    voiceCapture = {recorder, stream, timer};
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = async () => {
+      clearTimeout(timer);
+      stream.getTracks().forEach(track => track.stop());
+      voiceCapture = null;
+      if (panel !== activePanel) return;
+      if (!chunks.length) {
+        panel.voiceStatus = 'No audio was recorded. Please try again.';
+        return refreshView(true);
+      }
+      panel.voiceStatus = 'Transcribingâ€¦';
+      refreshView(true);
+      try {
+        const type = recorder.mimeType || 'audio/webm';
+        const extension = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+        const form = new FormData();
+        form.append('audio', new Blob(chunks, {type}), 'dictation.' + extension);
+        form.append('mode', voiceMode);
+        const response = await fetch('/api/transcription', {method: 'POST', body: form});
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw Error(result.error || 'Voice transcription failed.');
+        let text = typeof result.text === 'string' ? result.text.trim() : '';
+        if (!text) throw Error('No speech was detected. Please try again.');
+        if (panel === activePanel) fillVoice(text, activePanel);
+      } catch (error) {
+        if (panel !== activePanel) return;
+        panel.voiceStatus = error?.message || 'Voice transcription failed. Please try again.';
+        refreshView(true);
+      }
+    };
+    recorder.start();
+    panel.voiceStatus = 'Listeningâ€¦ Tap Stop listening when finished.';
+  } catch {
+    stream?.getTracks().forEach(track => track.stop());
+    voiceCapture = null;
+    panel.voiceStatus = 'Microphone access is unavailable. Check the browser permission and try again.';
+  }
+  refreshView(true);
+}
+
+function handleError(error) {
+  showMessage(error?.message || 'The action could not be completed.');
+}
+
+function toggleAdd(show) {
+  closeEdit();
+  if (!show) closeRecordPanel();
+  addButton.hidden = show;
+  addForm.hidden = !show;
+  if (show) {
+    refreshView(true);
+    addForm.querySelector('.new-assignee').hidden = !isAdmin();
+    addForm.elements.assignee.innerHTML = selectPeople('', true);
+    addForm.elements.client.focus();
+  } else addButton.focus();
+}
+
+async function clickAction(button) {
+  const {action, filter: status, tool, id} = button.dataset;
+  const {record, update} = workTarget(button);
+  if (action==='cloud-signup') return signInCloud(button.form,true);
+  if (action === 'submit-form') return validateAndSubmit(button.form);
+  if (status) {
+    closeEdit();
+    closeRecordPanel();
+    filter = status;
+    return refreshView(true);
+  }
+  if (tool || action === 'menu') return selectTool(tool || (currentTool ? null : 'team'));
+  if (action === 'show-add' || action === 'cancel-add') return toggleAdd(action === 'show-add');
+  if (action === 'pin') {
+    closeEdit();
+    changeField(record, null, 'pinned', !record.pinned);
+    return refreshView(true);
+  }
+  if (action === 'edit') return openEditor(record, update);
+  if (action === 'attachments') return openRecordPanel('media', record, update);
+  if (action === 'reminder') return openRecordPanel('reminder', record, update);
+  if (action === 'voice') return openRecordPanel('voice', record, update);
+  if (action === 'close-panel') {
+    closeEdit();
+    closeRecordPanel();
+    return refreshView(true);
+  }
+  if (action === 'remove-reminder') {
+    if (record === newWorkRecord) update.reminder = null;
+    else changeField(record, update, 'reminder', null);
+    closeRecordPanel();
+    return refreshView(true);
+  }
+  if (action === 'choose-files' || action === 'take-photo' || action === 'capture-video') {
+    fileTarget = fileSpec(record, update);
+    attachmentInput.multiple = action === 'choose-files';
+    const accept = action === 'take-photo' ? 'image/*' : action === 'capture-video' ? 'video/*' : '';
+    return fileChooser(attachmentInput, accept, accept ? 'environment' : '');
+  }
+  if (action === 'capture-audio') return toggleAudio(fileSpec(record, update));
+  if (action === 'previous-media' || action === 'next-media') return shiftMedia(action === 'previous-media' ? -1 : 1);
+  if (action === 'zoom') {
+    panel.zoom = !panel.zoom;
+    return refreshView(true);
+  }
+  if (['download-media', 'open-media', 'share-media'].includes(action)) return fileAction(action, update);
+  if (action === 'start-voice') return startVoice();
+  if (action === 'demo-voice') return fillVoice(voiceModes[voiceMode].demo, panel);
+  if (action && button.closest('.tools')) return runTool(action, id);
+}
+
+function releasePress() {
+  if (activePress === null) return;
+  clearTimeout(endPressTimer);
+  activePress = null;
+  // Let the clicked button or the checkbox's native change event run first.
+  setTimeout(() => {
+    if (deferredRender !== null) refreshView(deferredRender);
+  }, 0);
+}
+
+root.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  releasePress();
+  if (button && appReady) void clickAction(button).catch(handleError);
+});
+
+root.addEventListener('input', event => {
+  const input = event.target;
+  if (input === search) {
+    closeEdit();
+    closeRecordPanel();
+    return refreshView(true);
+  }
+  if (input.matches('.draft')) {
+    workTarget(input).update.text = input.value;
+  } else if (input.matches('.editor') && editing) {
+    editing.value = input.value;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => persistEdit(false), 450);
+  }
+});
+
+root.addEventListener('focusout', event => {
+  if (!event.target.matches('.editor')) return;
+  const edit = editing;
+  const next = event.relatedTarget;
+  const group = event.target.closest('[data-update]');
+  if (next?.closest('[data-update]') === group) return;
+  setTimeout(() => {
+    if (!edit || editing !== edit || document.activeElement?.matches('.editor') || fileTarget ||
+      panel?.recordId === edit.recordId && panel.updateId === edit.updateId) return;
+    closeEdit();
+    refreshView(true);
+  }, 0);
+});
+
+root.addEventListener('keydown', event => {
+  if (!appReady || event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+  const field = event.target;
+  if (field.matches('.editor')) {
+    event.preventDefault();
+    closeEdit();
+    refreshView(true);
+  } else if (field.form && field.matches('input:not([type]), input[type="text"]')) {
+    event.preventDefault();
+    if (!event.repeat) void validateAndSubmit(field.form).catch(handleError);
+  }
+});
+
+root.addEventListener('pointerdown', event => {
+  clearTimeout(endPressTimer);
+  activePress = event.pointerId;
+  if (event.target.closest('.file-preview') && !panel?.zoom) swipeStart = [event.clientX, event.clientY];
+});
+window.addEventListener('pointerup', event => {
+  if (event.pointerId === activePress) endPressTimer = setTimeout(releasePress, 350);
+});
+window.addEventListener('pointercancel', event => {
+  if (event.pointerId === activePress) releasePress();
+});
+root.addEventListener('pointerup', event => {
+  if (!swipeStart) return;
+  const [x, y] = swipeStart;
+  swipeStart = null;
+  if (!event.target.closest('.file-preview') || Math.abs(event.clientX - x) < 45 ||
+    Math.abs(event.clientY - y) > Math.abs(event.clientX - x)) return;
+  shiftMedia(event.clientX < x ? 1 : -1);
+});
+root.addEventListener('pointercancel', () => { swipeStart = null; });
+
+for (const picker of [attachmentInput, importInput, restoreInput]) {
+  picker.addEventListener('cancel', () => { if (picker === attachmentInput) fileTarget = null; });
+}
+
+async function changeAction(input) {
+  if (input === attachmentInput) {
+    const target = fileTarget;
+    fileTarget = null;
+    if (target) await addFiles(target, Array.from(input.files));
+  } else if (input === importInput && isAdmin() && input.files[0]) {
+    stagedImport = importRecords(await readWorkbook(input.files[0]));
+    stagedBackup = null;
+    refreshView(true);
+  } else if (input === restoreInput && isAdmin() && input.files[0]) {
+    stagedBackup = await openBackup(input.files[0]);
+    stagedImport = null;
+    refreshView(true);
+  } else if (input.matches('.profile')) {
+    if (!people.includes(input.value)) return;
+    closeEdit();
+    closeRecordPanel();
+    actor = input.value;
+    safeSession.write('actor', actor);
+    stagedImport = null;
+    stagedBackup = null;
+    if (!addForm.hidden) {
+      addForm.hidden = true;
+      addButton.hidden = false;
+    }
+    refreshView(true);
+  } else if (input.matches('.my-work')) {
+    closeEdit();
+    myWork = input.checked;
+    refreshView(true);
+  } else if (input.matches('[data-form="assign"] select[name="record"]')) {
+    assignmentRecordId = input.value;
+    input.form.elements.assignee.innerHTML = selectPeople(recordAt(working, input.value)?.assigned || '', true);
+  } else if (input.matches('.voice-language') && owns(voiceModes, input.value)) {
+    voiceMode = input.value;
+    safeSession.write('voice', voiceMode);
+  } else if (input.type === 'checkbox') {
+    closeEdit();
+    closeRecordPanel();
+    const {record} = workTarget(input);
+    if (!record) return;
+    changeField(record, null, 'done', input.checked);
+    refreshView(true);
+  }
+}
+
+root.addEventListener('change', event => {
+  releasePress();
+  if (appReady) void changeAction(event.target).catch(handleError);
+});
+
+async function submit(form) {
+  if (form.dataset.form==='cloud-login') return signInCloud(form);
+  const data = new FormData(form);
+  if (form.dataset.form==='cloud-enrol') {
+    if(!isAdmin()) return;
+    await cloudRpc('work_register_approve_staff',{p_workspace:cloudWorkspace(),p_email:String(data.get('email')),p_display_name:String(data.get('label'))});
+    form.reset();
+    showMessage('Approved. The staff member can create an account with this email and then sign in.');
+    return;
+  }
+  const {record, update} = workTarget(form);
+  if (form === addForm) {
+    const name = String(data.get('client')).trim();
+    if (!name) return;
+    const draft = draftFor(newWorkRecord);
+    draft.text = String(data.get('update') || '').trim();
+    const first = isVisible(draft) ? makeUpdate(draft.text, draft.media, draft.reminder, draft.id) : null;
+    const existing = working.records.find(item => normalize(item.name) === normalize(name));
+    if (existing) {
+      if (first) enqueue(operation('append', {recordId: existing.id, update: first}));
+      showMessage('Opened the existing client entry.');
+      search.value = existing.name;
+    } else {
+      const assigned = isAdmin() && people.includes(data.get('assignee')) ? data.get('assignee') : '';
+      enqueue(operation('create', {record: makeRecord(name, first ? [first] : [], assigned)}));
+      search.value = '';
+    }
+    myWork = false;
+    filter = 'all';
+    form.reset();
+    drafts.delete(newWorkRecord.id);
+    closeRecordPanel();
+    toggleAdd(false);
+  } else if (form.dataset.form === 'append') {
+    if (!record || record.done) return;
+    if (!update.text.trim() && !update.media.length) {
+      showMessage('Type an update or attach a file, then tap the arrow to save.');
+      form.querySelector('.draft')?.focus();
+      return;
+    }
+    enqueue(operation('append', {recordId: record.id, update: makeUpdate(update.text.trim(), update.media, null, update.id)}));
+    drafts.delete(record.id);
+    closeRecordPanel();
+    refreshView(true);
+    recordsArea.querySelector('[data-record="' + record.id + '"] .draft')?.focus();
+    return;
+  } else if (form.dataset.form === 'reminder') {
+    const at = fromIndiaInput(String(data.get('when') || ''));
+    const reminder = {id: makeId(), at, note: String(data.get('note') || '').trim(), owner: actor};
+    if (record === newWorkRecord) update.reminder = reminder;
+    else changeField(record, update, 'reminder', reminder);
+    closeRecordPanel();
+    showMessage('Reminder saved.');
+    updateSignals(true);
+  } else if (form.dataset.form === 'assign' && isAdmin()) {
+    const current = recordAt(working, data.get('record'));
+    const assignee = String(data.get('assignee') || '');
+    if (current && (assignee === '' || people.includes(assignee))) {
+      changeField(current, null, 'assigned', assignee);
+      showMessage(assignee ? current.name + ' assigned to ' + personName(assignee) + '.' : 'Assignment cleared for ' + current.name + '.');
+    }
+  }
+  refreshView(true);
+}
+
+async function validateAndSubmit(form) {
+  if (form?.reportValidity()) await submit(form);
+}
+
+root.addEventListener('submit', event => {
+  event.preventDefault();
+  if (appReady) void validateAndSubmit(event.target).catch(handleError);
+});
+
+window.addEventListener('focus', () => { if (online && appReady) void refreshShared(); });
+function networkChanged() {
+  if (!appReady) return;
+  online = navigator.onLine !== false && safeSession.read('offline') !== 'yes';
+  refreshView(false);
+  if (online) void sync();
+}
+window.addEventListener('online', networkChanged);
+window.addEventListener('offline', networkChanged);
+window.addEventListener('pagehide', () => { if (appReady) closeEdit(); });
+let alertCount = -1;
+const interval = setInterval(() => {
+  if (!root.isConnected) {
+    clearInterval(interval);
+    channel?.close();
+    releasePreview();
+    return;
+  }
+  if (!appReady) return;
+  if (activePress !== null) return;
+  updateSignals(true);
+  const count = alertItems().length;
+  if (count !== alertCount && currentTool === 'alerts') renderTools();
+  alertCount = count;
+}, 2500);
+
+
+let nativeReminderCache='';
+function syncNativeReminders(){
+  const items=working.records.filter(r=>!r.done).flatMap(r=>r.updates.filter(u=>u.reminder?.owner===actor).map(u=>({
+    id:u.reminder.id+'-'+Date.parse(u.reminder.at), time:Date.parse(u.reminder.at),
+    title:r.name+' Â· '+(u.text||'Attachment'), text:u.reminder.note||'Work reminder'
+  })));
+  const value=JSON.stringify(items);
+  if(nativeReminderCache!==value){WorkAndroid.setReminders(value);nativeReminderCache=value;}
+}
+async function nativeFile(blob,name,action){
+  const id=WorkAndroid.beginFile(name,blob.type||'application/octet-stream',action,blob.size);
+  if(!id)throw Error('Could not create the export.');
+  try{
+    for(let offset=0;offset<blob.size;offset+=49152){
+      const bytes=new Uint8Array(await blob.slice(offset,offset+49152).arrayBuffer());
+      let binary='';
+      for(const byte of bytes)binary+=String.fromCharCode(byte);
+      if(!WorkAndroid.writeFile(id,btoa(binary)))throw Error('Could not write the file.');
+    }
+    if(!WorkAndroid.finishFile(id))throw Error('The exported file is incomplete.');
+  }catch(error){WorkAndroid.cancelFile(id);throw error;}
+}
+let cloudPolling=false;
+setInterval(async()=>{
+  if(!online||!cloudWorkspace()||syncing||cloudPolling||document.hidden)return;
+  cloudPolling=true;
+  try { if(queue.some(item=>!item.conflict)) await sync(); else await refreshShared(); }
+  finally {cloudPolling=false;}
+},4500);
+window.wrNativeMessage=showMessage;
+window.wrNativePause=closeEdit;
+window.wrNativeBack=()=>{
+  if(panel){closeEdit(true);panel=null;refreshView(true);return true;}
+  if(currentTool){selectTool(null);return true;}
+  if(!addForm.hidden){toggleAdd(false);return true;}
+  return false;
+};
+
+void boot();
+
+})();

@@ -5,6 +5,7 @@ describe("shared Urban Castle Work Register", () => {
   test("syncs authenticated workspace state instead of keeping an embedded browser-only copy", async () => {
     const client = await readFile("public/Task/app.js", "utf8");
     const page = await readFile("public/Task/index.html", "utf8");
+    const module = await readFile("src/components/rdash/modules/WorkRegisterModule.tsx", "utf8");
     const route = await readFile("src/app/api/work-register/route.ts", "utf8");
     const migration = await readFile(
       "supabase/migrations/20261130154852_add_shared_work_register_state.sql",
@@ -19,6 +20,12 @@ describe("shared Urban Castle Work Register", () => {
     expect(page).toContain('data-action="attachments"');
     expect(page).toContain('data-action="reminder"');
     expect(page).toContain('data-action="voice"');
+    expect(client).toContain("root.classList.add('embedded-layout')");
+    expect(page).toContain("#work-register-complete.embedded-layout .register { border: 0");
+    expect(page).toContain("body.work-register-embedded { overflow: hidden; }");
+    expect(module).toContain("new ResizeObserver(fitFrameToRegister)");
+    expect(module).toContain('getElementById("work-register-complete")');
+    expect(module).toContain('scrolling="no"');
     expect(client).toContain("recordForId(target.recordId)");
     expect(route).toContain("requireSession(request)");
     expect(route).toContain('from("uc_work_register_state")');

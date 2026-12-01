@@ -78,6 +78,12 @@
     background: var(--paper); color: var(--ink); border: 1px solid var(--line);
     border-radius: 0; padding: 16px;
   }
+  #work-register-complete.embedded-layout .register { border: 0; padding: 8px 16px 16px; }
+  #work-register-complete.embedded-layout .register-header { min-height: 40px; justify-content: flex-end; }
+  #work-register-complete.embedded-layout .register-header > .register-mark,
+  #work-register-complete.embedded-layout .register-header > div { display: none; }
+  html.work-register-embedded,
+  body.work-register-embedded { overflow: hidden; }
   #work-register-complete button, #work-register-complete select,
   #work-register-complete input { font: inherit; color: inherit; }
   #work-register-complete button { background: transparent; border: 0; padding: 0; }
@@ -154,6 +160,8 @@
   @media (max-width: 420px) {
     #work-register-complete { padding: 2px; }
     #work-register-complete .register { padding: 11px; }
+    #work-register-complete.embedded-layout { padding: 0; }
+    #work-register-complete.embedded-layout .register { padding: 6px 10px 12px; }
     #work-register-complete .updates { padding-left: 23px; }
     #work-register-complete .compose { flex-basis: 100%; }
   }
