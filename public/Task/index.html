@@ -34,18 +34,23 @@
       <button type="button" class="cursor-interaction" data-filter="completed" aria-pressed="false"><strong>0</strong>Completed</button>
     </div>
     <input type="search" class="search" placeholder="Search client, work or update…" aria-label="Search client, work or update">
-    <p class="notice" role="status" hidden></p>
-    <div class="records" aria-label="Work entries"></div>
-    <form class="add-form panel" hidden>
+    <button type="button" class="primary add-button cursor-interaction" data-action="show-add"><i data-lucide="plus" aria-hidden="true"></i> Add New Work</button>
+    <form class="add-form panel" data-record="new-work" hidden>
       <label>Client name<input name="client" required></label>
-      <label>First update<input name="update"></label>
+      <label>First update<span class="oval" data-update="draft"><input name="update" class="draft">
+        <button class="icon-button cursor-interaction" type="button" data-action="attachments" aria-label="Attach media to first update"><i data-lucide="paperclip" aria-hidden="true">📎</i></button>
+        <button class="icon-button cursor-interaction reminder" type="button" data-action="reminder" aria-label="Set reminder for first update"><i data-lucide="bell" aria-hidden="true">♧</i></button>
+        <button class="icon-button cursor-interaction" type="button" data-action="voice" aria-label="Voice input for first update"><i data-lucide="mic" aria-hidden="true">🎙</i></button>
+      </span></label>
       <label class="new-assignee">Assign to<select name="assignee"></select></label>
       <div class="actions">
         <button type="button" data-action="submit-form" class="primary cursor-interaction">Add work</button>
         <button type="button" class="cursor-interaction" data-action="cancel-add">Cancel</button>
       </div>
     </form>
-    <button type="button" class="primary add-button cursor-interaction" data-action="show-add"><i data-lucide="plus" aria-hidden="true"></i> Add New Work</button>
+    <div class="new-work-panel" data-record="new-work"></div>
+    <p class="notice" role="status" hidden></p>
+    <div class="records" aria-label="Work entries"></div>
     <input type="file" class="attachment-input" multiple hidden>
     <input type="file" class="import-input" hidden>
     <input type="file" class="restore-input" accept=".zip,application/zip" hidden>
@@ -128,6 +133,7 @@
   #work-register-complete .panel { display: grid; gap: 8px; margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--wash); }
   #work-register-complete .panel label { display: grid; gap: 4px; min-width: 0; }
   #work-register-complete .panel input, #work-register-complete .panel select { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; width: 100%; min-width: 0; padding: 7px; }
+  #work-register-complete .add-form .oval input { background: transparent; border: 0; border-radius: 0; }
   #work-register-complete .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; overflow-wrap: anywhere; }
   #work-register-complete .date-time { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   #work-register-complete .actions { flex-wrap: wrap; }
