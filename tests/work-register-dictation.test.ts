@@ -8,11 +8,13 @@ describe("Work Register voice dictation", () => {
 
     expect(client).toContain("new MediaRecorder(stream)");
     expect(client).toContain("fetch('/api/transcription'");
+    expect(client).toContain("form.append('mode', voiceMode)");
     expect(client).not.toContain("SpeechRecognition");
     expect(route).toContain("requireSession(request)");
     expect(route).toContain('"openai/gpt-transcribe"');
     expect(route).toContain("process.env.VERCEL_OIDC_TOKEN");
     expect(route).toContain("MAX_AUDIO_BYTES");
+    expect(route).toContain("Hindi ko sirf Roman Latin letters mein likho");
+    expect(route).toContain("providerOptions");
   });
 });
-

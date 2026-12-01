@@ -1,0 +1,23 @@
+import { readFile } from "node:fs/promises";
+import { describe, expect, test } from "vitest";
+
+describe("shared Urban Castle Work Register", () => {
+  test("syncs authenticated workspace state instead of keeping an embedded browser-only copy", async () => {
+    const client = await readFile("public/Task/app.js", "utf8");
+    const route = await readFile("src/app/api/work-register/route.ts", "utf8");
+    const migration = await readFile(
+      "supabase/migrations/20261130154852_add_shared_work_register_state.sql",
+      "utf8",
+    );
+
+    expect(client).toContain("fetch('/api/work-register'");
+    expect(client).toContain("sendEmbeddedOperation(operation)");
+    expect(client).toContain("shared=await pullEmbedded()");
+    expect(client).not.toContain("Saved in this browser");
+    expect(route).toContain("requireSession(request)");
+    expect(route).toContain('from("uc_work_register_state")');
+    expect(route).toContain('.eq("revision", expectedVersion)');
+    expect(migration).toContain("enable row level security");
+    expect(migration).toContain("revoke all on table public.uc_work_register_state from anon, authenticated");
+  });
+});
