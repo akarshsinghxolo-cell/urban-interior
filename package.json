@@ -45,6 +45,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ai-sdk/gateway": "^4.0.159",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/utilities": "^3.2.2",
     "@radix-ui/react-accordion": "^1.2.11",
@@ -63,6 +64,7 @@
     "@radix-ui/react-tooltip": "^1.2.7",
     "@supabase/supabase-js": "^2.110.7",
     "@whiskeysockets/baileys": "7.0.0-rc14",
+    "ai": "^7.0.186",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "leaflet": "^1.9.4",
@@ -101,3 +103,4 @@
     "source-map-js": "1.2.2"
   }
 }
+

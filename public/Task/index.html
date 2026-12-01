@@ -41,6 +41,7 @@
         <button class="icon-button cursor-interaction" type="button" data-action="attachments" aria-label="Attach media to first update"><i data-lucide="paperclip" aria-hidden="true">📎</i></button>
         <button class="icon-button cursor-interaction reminder" type="button" data-action="reminder" aria-label="Set reminder for first update"><i data-lucide="bell" aria-hidden="true">♧</i></button>
         <button class="icon-button cursor-interaction" type="button" data-action="voice" aria-label="Voice input for first update"><i data-lucide="mic" aria-hidden="true">🎙</i></button>
+        <span class="voice-anchor new-work-voice-anchor"></span>
       </span></label>
       <label class="new-assignee">Assign to<select name="assignee"></select></label>
       <div class="actions">
@@ -136,6 +137,17 @@
   #work-register-complete .add-button svg { width: 15px; height: 15px; }
   #work-register-complete .attachment { color: var(--blue); }
   #work-register-complete .reminder { color: var(--gold); }
+  #work-register-complete .voice-anchor { position: relative; display: inline-flex; flex: 0 0 auto; }
+  #work-register-complete .voice-popover {
+    position: absolute; z-index: 20; top: calc(100% + 6px); right: 0;
+    display: flex; align-items: center; gap: 6px; width: max-content;
+    max-width: min(300px, calc(100vw - 32px)); padding: 7px 8px 7px 10px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--paper);
+    box-shadow: 0 8px 24px light-dark(rgb(15 23 42 / 16%), rgb(0 0 0 / 38%));
+  }
+  #work-register-complete .voice-popover .voice-state { color: var(--muted); overflow-wrap: anywhere; }
+  #work-register-complete .voice-popover .tool-button { min-height: 30px; padding: 4px 7px; white-space: nowrap; }
+  #work-register-complete .voice-popover .icon-button { width: 28px; height: 30px; }
   #work-register-complete .panel { display: grid; gap: 8px; margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--wash); }
   #work-register-complete .panel label { display: grid; gap: 4px; min-width: 0; }
   #work-register-complete .panel input, #work-register-complete .panel select { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; width: 100%; min-width: 0; padding: 7px; }
@@ -221,3 +233,4 @@
 </style>
 
 <script src="/Task/app.js" defer></script></body></html>
+

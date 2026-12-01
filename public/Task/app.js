@@ -1353,7 +1353,8 @@ function composerMarkup(record) {
     '<button type="button" data-action="submit-form" class="arrow cursor-interaction" aria-label="Save new update">→</button><div class="oval">' +
     '<input class="draft" aria-label="Add update for ' + escape(record.name) + '" value="' + escape(draft.text) + '" enterkeyhint="done">' +
     iconButton('attachments', draft.media.length ? 'View draft attachments' : 'Attach media to new update', 'paperclip', '📎', draft.media.length ? 'attachment' : '') +
-    '</div>' + iconButton('voice', 'Voice input', 'mic', '🎙') + '</form>';
+    '</div>' + iconButton('voice', 'Voice input', 'mic', '🎙') +
+    '<span class="voice-anchor">' + voicePopoverMarkup(record) + '</span></form>';
 }
 
 function attachmentPanel(update) {
@@ -1391,22 +1392,22 @@ const voiceModes = {
 let voiceMode = owns(voiceModes, safeSession.read('voice')) ? safeSession.read('voice') : 'mixed';
 let voiceCapture = null;
 
-function voicePanel() {
-  return '<div class="panel-heading"><strong>Voice input</strong>' +
-    iconButton('close-panel', 'Close panel', 'x', '×') + '</div><p class="secondary">' +
-    escape(voiceModes[voiceMode].label) + ' dictation</p><div class="actions">' +
-    (chatPreview ? '' : toolButton('start-voice', voiceCapture ? 'Stop listening' : 'Try again')) +
-    '</div><p class="secondary" role="status">' +
-    escape(panel.voiceStatus || (chatPreview
-      ? 'Use your keyboard’s microphone or open the Chrome version for live dictation.'
-      : 'Record up to 60 seconds. OpenAI will convert your speech into text.')) + '</p>';
+function voicePopoverMarkup(record) {
+  if (panel?.mode !== 'voice' || panel.recordId !== record.id || panel.updateId !== 'draft') return '';
+  const status = panel.voiceStatus || (chatPreview
+    ? 'Open Chrome for live dictation.'
+    : 'Ready for ' + voiceModes[voiceMode].label + ' dictation.');
+  return '<span class="voice-popover" role="status"><span class="voice-state">' + escape(status) + '</span>' +
+    (chatPreview ? '' : toolButton('start-voice', voiceCapture ? 'Stop' : 'Try again')) +
+    iconButton('close-panel', 'Close voice popup', 'x', '×') + '</span>';
 }
 
 function panelMarkup(record) {
   if (panel?.recordId !== record.id) return '';
+  if (panel.mode === 'voice') return '';
   const update = panel.updateId === 'draft' ? draftFor(record) : updateAt(record, panel.updateId);
   if (!update) return '';
-  const content = panel.mode === 'media' ? attachmentPanel(update) : panel.mode === 'reminder' ? reminderPanel(update) : voicePanel();
+  const content = panel.mode === 'media' ? attachmentPanel(update) : reminderPanel(update);
   return '<section class="panel record-panel" data-update="' + escape(panel.updateId) + '">' + content + '</section>';
 }
 
@@ -1432,6 +1433,8 @@ function refreshView(full = true) {
   full = Boolean(deferredRender || full);
   deferredRender = null;
   updateSignals();
+  const newVoiceAnchor = addForm.querySelector('.new-work-voice-anchor');
+  if (newVoiceAnchor) newVoiceAnchor.innerHTML = addForm.hidden ? '' : voicePopoverMarkup(newWorkRecord);
   newWorkPanel.innerHTML = addForm.hidden ? '' : panelMarkup(newWorkRecord);
   const active = document.activeElement;
   const liveFile = ['VIDEO','AUDIO','IFRAME'].includes(active?.tagName);
@@ -1735,6 +1738,14 @@ function fillVoice(text, target) {
   } else recordsArea.querySelector('[data-record="' + record.id + '"] .draft')?.focus();
 }
 
+function voiceFailureMessage(error) {
+  const message = error?.message || '';
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    return 'Voice service could not be reached. Check your connection and try again.';
+  }
+  return message || 'Voice transcription failed. Please try again.';
+}
+
 async function startVoice() {
   if (voiceCapture) {
     if (voiceCapture.recorder.state === 'recording') voiceCapture.recorder.stop();
@@ -1782,7 +1793,7 @@ async function startVoice() {
         if (panel === activePanel) fillVoice(text, activePanel);
       } catch (error) {
         if (panel !== activePanel) return;
-        panel.voiceStatus = error?.message || 'Voice transcription failed. Please try again.';
+        panel.voiceStatus = voiceFailureMessage(error);
         refreshView(true);
       }
     };
@@ -2143,3 +2154,4 @@ window.wrNativeBack=()=>{
 void boot();
 
 })();
+

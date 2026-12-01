@@ -13,13 +13,20 @@ describe("Work Register voice dictation", () => {
     expect(client).toContain("Tap the microphone beside any update to start recording immediately");
     expect(client).toContain("if (action === 'voice') {");
     expect(client).toContain("return startVoice();");
+    expect(client).toContain('class="voice-popover"');
+    expect(client).toContain("Voice service could not be reached. Check your connection and try again.");
+    expect(client).not.toContain("function voicePanel()");
     expect(client).not.toContain("toolButton('demo-voice'");
     expect(client).not.toContain("SpeechRecognition");
     expect(route).toContain("requireSession(request)");
     expect(route).toContain('"openai/gpt-transcribe"');
-    expect(route).toContain("process.env.VERCEL_OIDC_TOKEN");
+    expect(route).toContain('from "@ai-sdk/gateway"');
+    expect(route).toContain('from "ai"');
+    expect(route).toContain("gateway.transcriptionModel");
+    expect(route).toContain("await transcribe");
     expect(route).toContain("MAX_AUDIO_BYTES");
     expect(route).toContain("Hindi ko sirf Roman Latin letters mein likho");
     expect(route).toContain("providerOptions");
   });
 });
+
