@@ -33,4 +33,17 @@ describe("shared Urban Castle Work Register", () => {
     expect(migration).toContain("enable row level security");
     expect(migration).toContain("revoke all on table public.uc_work_register_state from anon, authenticated");
   });
+  test("allows the embedded register to call same-origin APIs", async () => {
+    const config = JSON.parse(await readFile("vercel.json", "utf8"));
+    const policies = config.headers
+      .filter((entry: { source: string }) => entry.source.startsWith("/Task"))
+      .flatMap((entry: { headers: Array<{ key: string; value: string }> }) => entry.headers)
+      .filter((header: { key: string }) => header.key === "Content-Security-Policy")
+      .map((header: { value: string }) => header.value);
+
+    expect(policies).toHaveLength(2);
+    expect(policies.every((policy: string) => policy.includes("connect-src 'self'"))).toBe(true);
+    expect(policies.every((policy: string) => !policy.includes("connect-src 'none'"))).toBe(true);
+  });
+
 });
