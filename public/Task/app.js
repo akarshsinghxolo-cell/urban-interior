@@ -1117,7 +1117,9 @@ function voiceTools() {
   return '<h3>Voice input settings</h3><label>Dictation language<select class="voice-language">' +
     Object.entries(voiceModes).map(([key, mode]) => '<option value="' + key + '"' + (key === voiceMode ? ' selected' : '') +
       '>' + mode.label + '</option>').join('') + '</select></label>' +
-    '<p class="secondary">Tap the microphone beside any update to start recording immediately. Tap Stop listening when finished.</p>';
+    '<p class="secondary">Tap the microphone beside any update to start recording immediately. Tap Stop listening when finished.</p>' +
+    '<p class="secondary">Free on-device Whisper. No API key, subscription or paid gateway. The first transcription downloads about 100 MB; use Wi-Fi. The model is cached when browser storage is available. Recordings stay on this device. Older phones may take longer.</p>' +
+    '<p class="secondary">Hinglish uses Roman letters. Review names and technical words before saving.</p>';
 }
 
 const toolViews = {team: teamTools, sync: syncTools, activity: activityTools, files: filesTools, alerts: alertsTools, voice: voiceTools};
@@ -1391,6 +1393,7 @@ const voiceModes = {
 };
 let voiceMode = owns(voiceModes, safeSession.read('voice')) ? safeSession.read('voice') : 'mixed';
 let voiceCapture = null;
+let localVoice;
 
 function voicePopoverMarkup(record) {
   if (panel?.mode !== 'voice' || panel.recordId !== record.id || panel.updateId !== 'draft') return '';
@@ -1398,7 +1401,7 @@ function voicePopoverMarkup(record) {
     ? 'Open Chrome for live dictation.'
     : 'Ready for ' + voiceModes[voiceMode].label + ' dictation.');
   return '<span class="voice-popover" role="status"><span class="voice-state">' + escape(status) + '</span>' +
-    (chatPreview || panel.voiceRetryable === false ? '' : toolButton('start-voice', voiceCapture ? 'Stop' : 'Try again')) +
+    (chatPreview || (panel.voiceBusy && !voiceCapture) || panel.voiceRetryable === false ? '' : toolButton('start-voice', voiceCapture ? 'Stop' : 'Try again')) +
     iconButton('close-panel', 'Close voice popup', 'x', '×') + '</span>';
 }
 
@@ -1492,7 +1495,10 @@ function openEditor(record, update) {
 }
 
 function closeRecordPanel() {
-  if (voiceCapture?.recorder.state === 'recording') voiceCapture.recorder.stop();
+  localVoice?.cancelDictation();
+  const capture = voiceCapture;
+  voiceCapture = null;
+  if (capture?.recorder.state === 'recording') capture.recorder.stop();
   if (audioCapture?.recorder.state === 'recording') audioCapture.recorder.stop();
   panel = null;
 }
@@ -1741,7 +1747,7 @@ function fillVoice(text, target) {
 function voiceFailureMessage(error) {
   const message = error?.message || '';
   if (/failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'Voice service could not be reached. Check your connection and try again.';
+    return 'The free voice model could not be downloaded. Check your connection and try again.';
   }
   return message || 'Voice transcription failed. Please try again.';
 }
@@ -1751,17 +1757,21 @@ async function startVoice() {
     if (voiceCapture.recorder.state === 'recording') voiceCapture.recorder.stop();
     return;
   }
+  if (!panel || panel.voiceBusy) return;
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
     panel.voiceStatus = 'Microphone recording is unavailable in this browser.';
     return refreshView(true);
   }
   const activePanel = panel;
+  const captureMode = voiceMode;
+  panel.voiceBusy = true;
   panel.voiceRetryable = true;
   panel.voiceStatus = 'Starting microphone…';
   refreshView(true);
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    if (panel !== activePanel) { stream.getTracks().forEach(track => track.stop()); return; }
     const recorder = new MediaRecorder(stream);
     const chunks = [];
     const timer = setTimeout(() => {
@@ -1772,9 +1782,10 @@ async function startVoice() {
     recorder.onstop = async () => {
       clearTimeout(timer);
       stream.getTracks().forEach(track => track.stop());
-      voiceCapture = null;
+      if (voiceCapture?.recorder === recorder) voiceCapture = null;
       if (panel !== activePanel) return;
       if (!chunks.length) {
+        panel.voiceBusy = false;
         panel.voiceStatus = 'No audio was recorded. Please try again.';
         return refreshView(true);
       }
@@ -1782,22 +1793,18 @@ async function startVoice() {
       refreshView(true);
       try {
         const type = recorder.mimeType || 'audio/webm';
-        const extension = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
-        const form = new FormData();
-        form.append('audio', new Blob(chunks, {type}), 'dictation.' + extension);
-        form.append('mode', voiceMode);
-        const response = await fetch('/api/transcription', {method: 'POST', body: form});
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          const error = Error(result.error || 'Voice transcription failed.');
-          error.retryable = result.retryable !== false;
-          throw error;
-        }
-        let text = typeof result.text === 'string' ? result.text.trim() : '';
+        localVoice ||= await import('/Task/voice-local.mjs');
+        if (panel !== activePanel) return;
+        const text = await localVoice.transcribeRecording(new Blob(chunks, {type}), captureMode, status => {
+          if (panel !== activePanel) return;
+          panel.voiceStatus = status;
+          refreshView(true);
+        });
         if (!text) throw Error('No speech was detected. Please try again.');
         if (panel === activePanel) fillVoice(text, activePanel);
       } catch (error) {
         if (panel !== activePanel) return;
+        panel.voiceBusy = false;
         panel.voiceStatus = voiceFailureMessage(error);
         panel.voiceRetryable = error?.retryable !== false;
         refreshView(true);
@@ -1808,6 +1815,8 @@ async function startVoice() {
   } catch {
     stream?.getTracks().forEach(track => track.stop());
     voiceCapture = null;
+    if (panel !== activePanel) return;
+    panel.voiceBusy = false;
     panel.voiceStatus = 'Microphone access is unavailable. Check the browser permission and try again.';
   }
   refreshView(true);
