@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { gateway } from "@ai-sdk/gateway";
-import { transcribe } from "ai";
+import { gateway, GatewayError } from "@ai-sdk/gateway";
+import { APICallError, transcribe } from "ai";
 
 import { requireSession } from "@/lib/rdash/server/auth";
 
@@ -44,11 +44,37 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ text });
   } catch (error) {
-    console.error("Voice transcription failed", error);
+    if (error instanceof Error && error.message === "UNAUTHORIZED") {
+      return NextResponse.json(
+        { error: "Your session expired. Sign in again to use voice input.", retryable: false },
+        { status: 401 },
+      );
+    }
+    const gatewayError = GatewayError.isInstance(error) ? error : undefined;
+    let code = gatewayError?.type ?? "transcription_failed";
+    if (APICallError.isInstance(gatewayError?.cause)) {
+      try {
+        const body = JSON.parse(gatewayError.cause.responseBody ?? "{}");
+        if (typeof body?.error?.type === "string") code = body.error.type;
+      } catch {
+        // Keep the SDK error type when the provider did not return JSON.
+      }
+    }
+    // SDK errors contain the recording in requestBodyValues; never log them whole.
+    console.error("Voice transcription failed", { code, status: gatewayError?.statusCode });
+    if (code === "customer_verification_required") {
+      return NextResponse.json(
+        {
+          error: "Voice input is not activated. The workspace owner must add a payment method in Vercel AI Gateway.",
+          code,
+          retryable: false,
+        },
+        { status: 503 },
+      );
+    }
     return NextResponse.json(
       { error: "Voice transcription failed. Please try again." },
       { status: 502 },
     );
   }
 }
-

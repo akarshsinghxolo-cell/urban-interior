@@ -1398,7 +1398,7 @@ function voicePopoverMarkup(record) {
     ? 'Open Chrome for live dictation.'
     : 'Ready for ' + voiceModes[voiceMode].label + ' dictation.');
   return '<span class="voice-popover" role="status"><span class="voice-state">' + escape(status) + '</span>' +
-    (chatPreview ? '' : toolButton('start-voice', voiceCapture ? 'Stop' : 'Try again')) +
+    (chatPreview || panel.voiceRetryable === false ? '' : toolButton('start-voice', voiceCapture ? 'Stop' : 'Try again')) +
     iconButton('close-panel', 'Close voice popup', 'x', '×') + '</span>';
 }
 
@@ -1756,6 +1756,7 @@ async function startVoice() {
     return refreshView(true);
   }
   const activePanel = panel;
+  panel.voiceRetryable = true;
   panel.voiceStatus = 'Starting microphone…';
   refreshView(true);
   let stream;
@@ -1787,13 +1788,18 @@ async function startVoice() {
         form.append('mode', voiceMode);
         const response = await fetch('/api/transcription', {method: 'POST', body: form});
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw Error(result.error || 'Voice transcription failed.');
+        if (!response.ok) {
+          const error = Error(result.error || 'Voice transcription failed.');
+          error.retryable = result.retryable !== false;
+          throw error;
+        }
         let text = typeof result.text === 'string' ? result.text.trim() : '';
         if (!text) throw Error('No speech was detected. Please try again.');
         if (panel === activePanel) fillVoice(text, activePanel);
       } catch (error) {
         if (panel !== activePanel) return;
         panel.voiceStatus = voiceFailureMessage(error);
+        panel.voiceRetryable = error?.retryable !== false;
         refreshView(true);
       }
     };
@@ -2154,4 +2160,3 @@ window.wrNativeBack=()=>{
 void boot();
 
 })();
-
