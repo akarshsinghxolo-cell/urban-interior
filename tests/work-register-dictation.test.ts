@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
+import { webcrypto } from "node:crypto";
 import { describe, expect, test, vi } from "vitest";
 
 async function romanizer() {
@@ -20,8 +21,10 @@ describe("free Work Register dictation", () => {
     expect(client).toContain("localVoice?.cancelDictation()");
     expect(local).toContain("new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000)");
     expect(local).toContain("new Worker('/Task/voice-worker.js'");
-    expect(worker).toContain("device: 'wasm', dtype: 'q8'");
-    expect(worker).not.toMatch(/api\.openai|ai-gateway|fetch\(/);
+    expect(worker).toContain("udgamlabs/Shruti/resolve/");
+    expect(worker).toContain("crypto.subtle.digest('SHA-256'");
+    expect(worker).not.toMatch(/api\.openai|ai-gateway|method:\s*['"]POST/);
+    expect(local).toContain("mode === 'mixed' ? romanizeHindi(data.text) : data.text");
   });
 
   test("Hinglish converts Hindi to Roman letters without altering English, numbers or names", async () => {
@@ -34,25 +37,66 @@ describe("free Work Register dictation", () => {
     expect(romanize("कल फिर से चले जाना।")).not.toMatch(/[\u0900-\u097f]/);
   });
 
-  test("worker uses multilingual transcription and only romanizes Hinglish", async () => {
-    const source = (await readFile("public/Task/voice-worker.js", "utf8")).replace(/^import .*;\n/gm, "");
-    const recognize = vi.fn().mockResolvedValue({text: "कल काम होगा"});
-    const pipeline = vi.fn().mockResolvedValue(recognize);
+  test("Shruti detects mixed speech, respects explicit languages, validates input and frees audio memory", async () => {
+    const source = await readFile("public/Task/voice-worker.js", "utf8");
+    let pointer = 8;
+    const heap = new Uint8Array(1024 * 1024);
+    const languages: string[] = [];
+    const model = {
+      HEAPU8: heap,
+      _malloc: vi.fn((bytes: number) => { const value = pointer; pointer += bytes; return value; }),
+      _free: vi.fn(),
+      _needle_transcribe: vi.fn((_input: number, _count: number, language: number) => {
+        languages.push(language ? new TextDecoder().decode(heap.slice(language, language + 2)) : "auto");
+        return 20;
+      }),
+      UTF8ToString: () => JSON.stringify({text: "कल काम होगा"}),
+    };
     const messages: Array<{text?: string; error?: string}> = [];
     const self = {onmessage: null as unknown as (event: unknown) => Promise<void>, postMessage: (message: object) => messages.push(message)};
-    runInNewContext(source, {self, pipeline, Float32Array, env: {backends: {onnx: {wasm: {}}}}, romanizeHindi: await romanizer()});
+    runInNewContext(source + "\nengine = model;", {self, model, importScripts: vi.fn(), Float32Array, Uint8Array, TextEncoder});
     const audio = new Float32Array(16000);
     await self.onmessage({data: {id: 1, audio, mode: "mixed"}});
-    expect(messages.at(-1)?.text).toBe("kal kaam hogaa");
-    expect(pipeline).toHaveBeenCalledWith("automatic-speech-recognition", "onnx-community/whisper-base", expect.objectContaining({device: "wasm", dtype: "q8", revision: expect.stringMatching(/^[0-9a-f]{40}$/)}));
+    expect(messages.at(-1)?.text).toBe("कल काम होगा");
     await self.onmessage({data: {id: 2, audio, mode: "hi-IN"}});
     expect(messages.at(-1)?.text).toBe("कल काम होगा");
     await self.onmessage({data: {id: 3, audio, mode: "en-IN"}});
-    expect(recognize).toHaveBeenLastCalledWith(audio, expect.objectContaining({language: "english", task: "transcribe"}));
-    expect(pipeline).toHaveBeenCalledTimes(1);
+    expect(languages).toEqual(["auto", "hi", "en"]);
+    expect(model._free).toHaveBeenCalledTimes(model._malloc.mock.calls.length);
+    model._needle_transcribe.mockImplementationOnce(() => { throw Error("test failure"); });
+    await self.onmessage({data: {id: 4, audio, mode: "mixed"}});
+    expect(messages.at(-1)?.error).toContain("Shruti could not run");
+    expect(model._free).toHaveBeenCalledTimes(model._malloc.mock.calls.length);
     await self.onmessage({data: {id: 4, audio: new Float32Array(1), mode: "mixed"}});
     expect(messages.at(-1)?.error).toContain("Record between");
-    expect(recognize).toHaveBeenCalledTimes(3);
+    await self.onmessage({data: {id: 5, audio: new Float32Array(16000).fill(NaN), mode: "mixed"}});
+    expect(model._needle_transcribe).toHaveBeenCalledTimes(4);
+  });
+
+  test("downloads only verified assets, reuses cache and rejects corrupt model bytes", async () => {
+    const source = await readFile("public/Task/voice-worker.js", "utf8");
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    const hash = Buffer.from(await webcrypto.subtle.digest("SHA-256", bytes)).toString("hex");
+    const saved = new Map<string, Response>();
+    const cache = {
+      match: async (url: string) => saved.get(url)?.clone(),
+      put: vi.fn(async (url: string, response: Response) => { saved.set(url, response); }),
+      delete: vi.fn(async (url: string) => saved.delete(url)),
+    };
+    const fetch = vi.fn(async () => new Response(bytes));
+    const context = {self: {caches: {open: async () => cache}}, importScripts: vi.fn(), crypto: webcrypto, fetch, Response, Uint8Array};
+    const download = runInNewContext(source + "\nverifiedAsset", context);
+    expect(new Uint8Array(await download("model", hash, 4))).toEqual(bytes);
+    await download("model", hash, 4);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    saved.set("model", new Response(new Uint8Array([9, 9, 9, 9])));
+    await download("model", hash, 4);
+    expect(cache.delete).toHaveBeenCalledWith("model");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await expect(download("corrupt", "0".repeat(64), 4)).rejects.toThrow("integrity");
+    await expect(download("oversized", hash, 3)).rejects.toThrow("integrity");
+    expect(saved.has("corrupt")).toBe(false);
+    expect(saved.has("oversized")).toBe(false);
   });
 
   test("busy popup prevents double starts but recording still offers Stop", async () => {

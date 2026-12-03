@@ -1,3 +1,5 @@
+import { romanizeHindi } from './voice-text.mjs';
+
 let worker;
 let active;
 let requestId = 0;
@@ -69,12 +71,12 @@ export async function transcribeRecording(blob, mode, onStatus) {
     };
     active = {reject: error => finish(error)};
     try {
-      worker ||= new Worker('/Task/voice-worker.js', {type: 'module'});
+      worker ||= new Worker('/Task/voice-worker.js');
       worker.onmessage = ({data}) => {
         if (data.id !== id) return;
         if (data.status) onStatus(data.status);
         else if (data.error) finish(Error(data.error));
-        else if (typeof data.text === 'string') finish(null, data.text);
+        else if (typeof data.text === 'string') finish(null, mode === 'mixed' ? romanizeHindi(data.text) : data.text);
       };
       worker.onerror = () => finish(Error('The free voice download was blocked. Check your connection or content blocker, then try again.'));
       timeout = setTimeout(() => finish(Error('This device took too long. Try a shorter recording and keep this page open.')), 300000);

@@ -1,4 +1,4 @@
-// Opt-in real-model browser check: node scripts/check-local-dictation.mjs (downloads ~100 MB).
+// Opt-in real-model browser check: node scripts/check-local-dictation.mjs (downloads ~31 MB).
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname, resolve} from 'node:path';
@@ -8,9 +8,26 @@ import {chromium} from '@playwright/test';
 const config = JSON.parse(await readFile('vercel.json', 'utf8'));
 const policy = config.headers.find(entry => entry.source === '/Task').headers.find(header => header.key === 'Content-Security-Policy').value;
 const uiOnly = process.argv.includes('--ui-only');
+// Public MUCS test clips, never a user's recording; no fixture download in the fast UI check.
+const hinglishFixtures = [];
+if (!uiOnly) {
+  const response = await fetch('https://datasets-server.huggingface.co/rows?dataset=dianavdavidson%2FMUCS-Hinglish&config=default&split=test&offset=0&length=3');
+  if (!response.ok) throw Error('Could not load public Hinglish test references');
+  for (const {row} of (await response.json()).rows) {
+    const audio = await fetch(row.audio[0].src);
+    if (!audio.ok) throw Error('Could not download public Hinglish test audio');
+    hinglishFixtures.push({reference: row.transcript, bytes: Buffer.from(await audio.arrayBuffer())});
+  }
+}
 let state = {version: 0, records: [], audit: [], recoveries: []};
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
+  if (/^\/qa-audio\/\d+$/.test(path)) {
+    const fixture = hinglishFixtures[Number(path.split('/').at(-1))];
+    if (!fixture) { res.writeHead(404); return res.end(); }
+    res.setHeader('Content-Type', 'audio/wav');
+    return res.end(fixture.bytes);
+  }
   if (path === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (path === '/api/auth/session') {
     res.setHeader('Content-Type', 'application/json');
@@ -92,6 +109,19 @@ try {
   }, uiOnly);
   console.info(uiOnly ? 'UI fixture result:' : 'Real model result:', result);
   assert.match(result.text, /ask not what your country/i);
+  for (let i = 0; i < hinglishFixtures.length; i++) {
+    const result = await page.evaluate(async index => {
+      const voice = await import('/Task/voice-local.mjs');
+      const blob = await (await fetch('/qa-audio/' + index)).blob();
+      const hindi = await voice.transcribeRecording(blob, 'hi-IN', window.voiceProgress);
+      const mixed = await voice.transcribeRecording(blob, 'mixed', window.voiceProgress);
+      return {hindi, mixed};
+    }, i);
+    console.info('Hinglish sample', i, {reference: hinglishFixtures[i].reference, ...result});
+    assert.match(result.hindi, /[\u0900-\u097f]/);
+    assert.doesNotMatch(result.mixed, /[\u0900-\u097f]/);
+    assert.ok(result.mixed.split(/\s+/).length > 5);
+  }
   // Reuse the cached model without external network access.
   await page.route('https://**/*', route => route.abort());
   const offline = await page.evaluate(async () => (await import('/Task/voice-local.mjs')).transcribeRecording(window.qaVoiceBlob, 'en-IN', () => {}));
@@ -119,7 +149,7 @@ try {
   await page.getByRole('status').filter({hasText: 'Listening'}).waitFor();
   await new Promise(resolve => setTimeout(resolve, 12000));
   await page.getByRole('button', {name: 'Stop', exact: true}).click();
-  await page.waitForFunction(() => document.querySelector('[name="update"]').value.toLowerCase().includes('country'), {timeout: 180000});
+  await page.waitForFunction(() => document.querySelector('[name="update"]').value.toLowerCase().includes('country'), null, {timeout: 180000});
   assert.equal(await page.locator('.voice-popover').count(), 0);
   const draft = await page.locator('[name="update"]').inputValue();
   await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError'); }; });

@@ -5,7 +5,7 @@ describe("shared Urban Castle Work Register", () => {
   test("syncs authenticated workspace state instead of keeping an embedded browser-only copy", async () => {
     const client = await readFile("public/Task/app.js", "utf8");
     const page = await readFile("public/Task/index.html", "utf8");
-    const module = await readFile("src/components/rdash/modules/WorkRegisterModule.tsx", "utf8");
+    const registerModule = await readFile("src/components/rdash/modules/WorkRegisterModule.tsx", "utf8");
     const route = await readFile("src/app/api/work-register/route.ts", "utf8");
     const migration = await readFile(
       "supabase/migrations/20261130154852_add_shared_work_register_state.sql",
@@ -23,9 +23,9 @@ describe("shared Urban Castle Work Register", () => {
     expect(client).toContain("root.classList.add('embedded-layout')");
     expect(page).toContain("#work-register-complete.embedded-layout .register { border: 0");
     expect(page).toContain("body.work-register-embedded { overflow: hidden; }");
-    expect(module).toContain("new ResizeObserver(fitFrameToRegister)");
-    expect(module).toContain('getElementById("work-register-complete")');
-    expect(module).toContain('scrolling="no"');
+    expect(registerModule).toContain("new ResizeObserver(fitFrameToRegister)");
+    expect(registerModule).toContain('getElementById("work-register-complete")');
+    expect(registerModule).toContain('scrolling="no"');
     expect(client).toContain("recordForId(target.recordId)");
     expect(route).toContain("requireSession(request)");
     expect(route).toContain('from("uc_work_register_state")');
@@ -45,7 +45,8 @@ describe("shared Urban Castle Work Register", () => {
     expect(policies).toHaveLength(2);
     expect(policies.every((policy: string) => policy.includes("connect-src 'self'"))).toBe(true);
     expect(policies.every((policy: string) => !policy.includes("connect-src 'none'"))).toBe(true);
-    expect(policies.every((policy: string) => policy.includes("worker-src 'self' https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/"))).toBe(true);
+    expect(policies.every((policy: string) => policy.includes("worker-src 'self';"))).toBe(true);
+    expect(policies.every((policy: string) => policy.includes("https://cdn.jsdelivr.net/gh/udgamlabs/shruti@dc06b81e93a368487118324788a3bede23530dfc/examples/browser/needle/"))).toBe(true);
     expect(policies.every((policy: string) => policy.includes("'wasm-unsafe-eval'") && !policy.includes("'unsafe-eval'"))).toBe(true);
   });
 });

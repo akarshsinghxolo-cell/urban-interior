@@ -1118,7 +1118,7 @@ function voiceTools() {
     Object.entries(voiceModes).map(([key, mode]) => '<option value="' + key + '"' + (key === voiceMode ? ' selected' : '') +
       '>' + mode.label + '</option>').join('') + '</select></label>' +
     '<p class="secondary">Tap the microphone beside any update to start recording immediately. Tap Stop listening when finished.</p>' +
-    '<p class="secondary">Free on-device Whisper. No API key, subscription or paid gateway. The first transcription downloads about 100 MB; use Wi-Fi. The model is cached when browser storage is available. Recordings stay on this device. Older phones may take longer.</p>' +
+    '<p class="secondary">Free on-device Shruti, trained for Hindi, English and Hinglish. No API key, subscription or paid gateway. The first transcription downloads about 31 MB; use Wi-Fi. The model is cached when browser storage is available. Recordings stay on this device. Older phones may take longer.</p>' +
     '<p class="secondary">Hinglish uses Roman letters. Review names and technical words before saving.</p>';
 }
 
