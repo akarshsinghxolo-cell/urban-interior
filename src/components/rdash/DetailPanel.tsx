@@ -1077,6 +1077,20 @@ function quotationLineAreaLabel(line: import("@/lib/rdash/types").LineItem): str
 
 function QuotationScopeTable({ quotation }: { quotation: import("@/lib/rdash/types").Quotation }) {
     const workSubcategories = useRDashStore((state) => state.db.master.workSubcategories);
+    const legacyRows: import("@/lib/rdash/types").LineItem[] = (quotation.extra_columns || []).map((column) => {
+        const amount = quotation.scope_lines.reduce((sum, line) => sum + (line.extra_amounts?.[column.id] || 0), 0);
+        return { id: `legacy-${column.id}`, title: column.label, quantity: 1, rate: amount, amount, unit_name: "lump sum" };
+    });
+    const lines = quotation.extra_columns?.length
+        ? [
+            ...quotation.scope_lines.map((line) => {
+                if (!line.extra_amounts) return line;
+                const { extra_amounts: _legacyAmounts, ...withoutLegacyAmounts } = line;
+                return { ...withoutLegacyAmounts, amount: quotationLineAmount(withoutLegacyAmounts) };
+            }),
+            ...legacyRows,
+        ]
+        : quotation.scope_lines;
     return <div className="overflow-x-auto">
       <table className="quotation-table w-full border-collapse text-left text-xs">
         <thead><tr className="bg-slate-100 text-[10px] uppercase tracking-wide text-slate-600">
@@ -1086,7 +1100,7 @@ function QuotationScopeTable({ quotation }: { quotation: import("@/lib/rdash/typ
           <th className="px-2 py-2 text-right font-semibold">Rate</th>
           <th className="px-3 py-2 text-right font-semibold">Line total</th>
         </tr></thead>
-        <tbody>{quotation.scope_lines.map((line) => <tr key={line.id} className="border-t border-slate-200 align-top">
+        <tbody>{lines.map((line) => <tr key={line.id} className="border-t border-slate-200 align-top">
           <td className="px-3 py-2 font-medium text-slate-900">{capturedPairsTitle(workSubcategories, line.option_pairs?.length ? line.option_pairs : [line]) || line.title}<div className="mt-0.5 text-[9px] font-normal text-slate-500">{line.unit_name || ""}</div></td>
           <td className="px-2 py-2 text-slate-600">{quotationLineAreaLabel(line)}</td>
           <td className="px-2 py-2 text-right font-mono">{line.quantity}</td>
