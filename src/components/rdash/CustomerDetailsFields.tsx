@@ -12,7 +12,6 @@ import type { CustomerReferrerType } from "@/lib/rdash/customer-referrer";
 import { useDismissOnOutside } from "@/hooks/use-dismiss-on-outside";
 import { IndianMobileInput } from "./IndianMobileInput";
 import {
-  validCustomerEmail,
   type CustomerDraft,
   type CustomerReferrerSelectionDraft,
 } from "./customer-sites-form-model";
@@ -137,12 +136,6 @@ export function CustomerDetailsFields({
             Same as contact number
           </label>
         </Field>
-        <Field label="Alternate phone (optional)" htmlFor="customer-alternate-phone">
-          <IndianMobileInput id="customer-alternate-phone" value={customer.alternatePhone} onChange={(alternatePhone) => setCustomer((current) => ({ ...current, alternatePhone }))} />
-        </Field>
-        <Field label="Email (optional)" htmlFor="customer-email">
-          <EmailInput id="customer-email" value={customer.email} onChange={(email) => setCustomer((current) => ({ ...current, email }))} placeholder="name@example.com" />
-        </Field>
       </div>
 
       {duplicateMatches.length > 0 && (
@@ -235,10 +228,7 @@ export function CustomerDetailsFields({
   );
 }
 
-function EmailInput({ id, value, onChange, placeholder }: { id: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
-  const invalid = !validCustomerEmail(value);
-  return <div><Input id={id} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} type="email" inputMode="email" autoComplete="email" aria-invalid={invalid} />{invalid && <p className="text-[10px] text-destructive">Enter an email address containing @, or leave it empty</p>}</div>;
-}
 function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
   return <div className="space-y-1"><label htmlFor={htmlFor} className="block text-[10px] font-semibold uppercase text-muted-foreground">{label}</label>{children}</div>;
 }
+

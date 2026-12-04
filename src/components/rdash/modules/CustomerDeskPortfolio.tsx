@@ -43,7 +43,6 @@ import {
   relativeDay,
   taskStatusStyle,
 } from "@/lib/rdash/format";
-import { workRequiredDisplayTitle } from "@/lib/rdash/work-types";
 import { Avatar, EmptyState, MetricCard, StatusBadge } from "../primitives";
 import { CustomerSitesDialog } from "../CustomerSitesDialog";
 import { CustomerWorkRequiredDialog as WorkRequiredCreateDialog } from "../customer/CustomerWorkRequiredDialog";
@@ -52,6 +51,8 @@ import { EntityFilesCard } from "../EntityFilesCard";
 import { RecordPaymentDialog } from "../ActionDialogs";
 import { CustomerSalesProgress } from "../customer/CustomerSalesProgress";
 import { CustomerMediaGallery } from "../customer/CustomerMediaGallery";
+
+const SiteExecutionWorkspace = React.lazy(() => import("./SiteExecutionModule").then((module) => ({ default: module.SiteExecutionWorkspace })));
 
 /**
  * Customer 360° portfolio.
@@ -288,22 +289,17 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
 
         {tab === "sites" && (
           <div className="space-y-3">
-            <div className="flex justify-end"><Button size="sm" onClick={() => setCustomerForm({ autoAddSite: true })}><Plus className="mr-1 h-3.5 w-3.5" />Add site</Button></div>
+            <div className="flex items-center justify-between gap-3"><h3 className="text-xs font-bold uppercase text-muted-foreground">Sites</h3><Button size="sm" onClick={() => setCustomerForm({ autoAddSite: true })}><Plus className="mr-1 h-3.5 w-3.5" />Add site</Button></div>
             {sites.map((site) => {
               const siteAreas = db.areas.filter((row) => row.site_id === site.id && !row.is_archived);
-              const siteWork = workRequired.filter((row) => row.site_id === site.id);
               return <section key={site.id} className="rounded-lg border border-border bg-background p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div><p className="font-bold">{site.name}</p><p className="text-xs text-muted-foreground">{site.locality || site.city || site.address || "Location pending"} · {siteAreas.length} Area(s)</p></div>
                   <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setCustomerForm({ expandSiteId: site.id })}>Edit site</Button><Button size="sm" variant="outline" onClick={() => setCreateWorkRequiredSiteId(site.id)}><Plus className="mr-1 h-3 w-3" />Work Required</Button></div>
                 </div>
-                <div className="mt-3 space-y-2">
-                  {siteWork.map((work) => <div key={work.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2.5">
-                    <div className="min-w-0"><p className="truncate text-sm font-semibold">{workRequiredDisplayTitle(db.master.workSubcategories, work)}</p><p className="text-[11px] text-muted-foreground">{work.area_ids.map((id) => siteAreas.find((area) => area.id === id)?.name).filter(Boolean).join(", ") || "Area selection pending"}</p></div>
-                    <div className="flex gap-2"><StatusBadge label={work.status} className="bg-muted text-muted-foreground border-border" /><Button size="sm" onClick={() => setCaptureWorkRequiredId(work.id)}>Capture detailed area</Button></div>
-                  </div>)}
-                  {!siteWork.length && <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">No Work Required yet. Use the canonical Work Required form to create Areas, category, subcategory and work type selection together.</p>}
-                </div>
+                <React.Suspense fallback={<p className="mt-3 text-xs text-muted-foreground">Loading Site workflows…</p>}>
+                  <SiteExecutionWorkspace key={`customer-site-workspace-${site.id}`} siteId={site.id} embedded />
+                </React.Suspense>
               </section>;
             })}
             {!sites.length && <EmptyState title="No sites" description="Add a Customer Site first." />}
@@ -469,3 +465,4 @@ function CustomerHistoryView({ customerId, entries }: { customerId: string; entr
     {!entries.length && <EmptyState title="No history yet" description="Customer business events and team notes will appear here." />}
   </div>;
 }
+

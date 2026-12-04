@@ -168,7 +168,7 @@ export function SiteExecutionModule() {
   </div>;
 }
 
-export function SiteExecutionWorkspace({ siteId, initialTab }: { siteId: string; initialTab?: string }) {
+export function SiteExecutionWorkspace({ siteId, initialTab, embedded = false }: { siteId: string; initialTab?: string; embedded?: boolean }) {
   const db = useRDashStore((state) => state.db);
   const openQuotationAcceptanceDialog = useRDashStore((state) => state.openQuotationAcceptanceDialog);
   const addContractorBid = useRDashStore((state) => state.addContractorBid);
@@ -499,10 +499,10 @@ export function SiteExecutionWorkspace({ siteId, initialTab }: { siteId: string;
     <div className="space-y-4">
       <div>
         <section className="min-w-0 space-y-4">
-          <div className="rounded-[var(--panel-radius)] border border-border bg-card p-4 shadow-card">
+          {!embedded && <div className="rounded-[var(--panel-radius)] border border-border bg-card p-4 shadow-card">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{selectedCustomer?.name || "Customer"} · {titleFromType(selectedSite.site_type)}</p><h1 className="mt-1 text-xl font-bold">{selectedSite.name}</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{selectedSite.address || selectedSite.notes || "Define Area and Work Required through the Customer workflow before quoting."}</p></div><div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={() => setEditSiteOpen(true)}>Edit site profile</Button><StatusBadge label={selectedSite.stage} className={siteStageStyle[selectedSite.stage]} /></div></div>
             <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5"><MetricCard label="Areas" value={areas.length} tone="primary" /><MetricCard label="Work Required" value={workRequired.length} tone="primary" /><MetricCard label="Quotes" value={quotations.length} tone="default" /><MetricCard label="Bidding" value={acceptedScopes.filter((scope) => scope.status === "contractor_bidding").length} tone="warning" /><MetricCard label="Work Orders" value={workOrders.length} tone="success" /></div>
-          </div>
+          </div>}
 
           <div ref={stripRef} className="flex overflow-x-auto rounded-lg border border-border bg-card p-1 shadow-card">
             {TABS.map((entry) => { const Icon = entry.icon; return <button key={entry.id} ref={bindActiveTab(entry.id)} type="button" onClick={() => setTab(entry.id)} className={cn("flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold", tab === entry.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}><Icon className="h-3.5 w-3.5" />{entry.label}</button>; })}
@@ -584,3 +584,4 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true"><div className="w-full max-w-lg rounded-xl border border-border bg-card p-5 shadow-2xl"><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-base font-bold">{title}</h2><Button size="sm" variant="ghost" onClick={onClose}>Close</Button></div>{children}</div></div>;
 }
+
