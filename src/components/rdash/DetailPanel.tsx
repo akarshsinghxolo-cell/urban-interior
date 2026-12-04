@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { areaDependencySummary } from "@/lib/rdash/business-rules";
 import { buildQuotationShareText, shareQuotationText } from "@/lib/rdash/quotation-share";
 import { canPermanentlyDeleteQuotation } from "@/lib/rdash/store/quotations-helpers";
-import { quotationRateForAmount, withoutQuotationExtraColumn } from "@/lib/rdash/quotation-extra-columns";
+import { quotationLineAmount, quotationRateForAmount } from "@/lib/rdash/quotation-extra-columns";
 import { spacedQuotationTitle } from "@/lib/rdash/quotation-work-choices";
 import { confirmDialog } from "./ConfirmDialog";
 import { MapView, type MapPoint } from "./MapView";
@@ -835,38 +835,32 @@ function QuotationOverview({ q }: {
     const [renegotiateReason, setRenegotiateReason] = React.useState("");
     const [renegotiateHeldIds, setRenegotiateHeldIds] = React.useState<Set<string>>(new Set());
     const site = q.site_id ? db.sites.find((s) => s.id === q.site_id) : undefined;
-    const addExtraColumn = async () => {
-        const label = await promptDialog({
-            title: "Add quotation work column",
-            description: "Create a room-wise amount column such as Demolition Work or Civil Work.",
-            label: "Column name",
-            placeholder: "e.g. Demolition Work",
-            required: true,
-            confirmLabel: "Add column",
-            validate: (value) => (q.extra_columns || []).some((column) => column.label.toLowerCase() === value.trim().toLowerCase()) ? "This column already exists." : null,
+    React.useEffect(() => {
+        if (!isEditable || !(q.extra_columns || []).length) return;
+        const legacyRows = (q.extra_columns || []).map((column) => {
+            const amount = q.scope_lines.reduce((sum, line) => sum + (line.extra_amounts?.[column.id] || 0), 0);
+            return {
+                id: `qi-extra-${column.id}`,
+                title: column.label,
+                quantity: 1,
+                unit_name: "lump sum",
+                rate: amount,
+                amount,
+                status: "active",
+                source_kind: "quotation" as const,
+            };
         });
-        if (!label?.trim()) return;
+        const scopeLines = q.scope_lines.map((line) => {
+            if (!line.extra_amounts) return line;
+            const { extra_amounts: _legacyAmounts, ...withoutLegacyAmounts } = line;
+            return { ...withoutLegacyAmounts, amount: quotationLineAmount(withoutLegacyAmounts) };
+        });
         updateQuotation(q.id, {
-            extra_columns: [...(q.extra_columns || []), { id: `qcol-${Date.now().toString(36)}`, label: label.trim() }],
+            extra_columns: [],
+            scope_lines: [...scopeLines, ...legacyRows],
+            items: [...scopeLines, ...legacyRows],
         });
-        toast.success(`${label.trim()} column added`);
-    };
-    const removeExtraColumn = async (column: import("@/lib/rdash/types").QuotationExtraColumn) => {
-        const ok = await confirmDialog({
-            title: `Remove ${column.label}?`,
-            description: "The values entered in this quotation column will also be removed.",
-            confirmLabel: "Remove column",
-            danger: true,
-        });
-        if (!ok) return;
-        const scopeLines = withoutQuotationExtraColumn(q.scope_lines, column.id);
-        updateQuotation(q.id, {
-            extra_columns: (q.extra_columns || []).filter((entry) => entry.id !== column.id),
-            scope_lines: scopeLines,
-            items: scopeLines,
-        });
-        toast.success(`${column.label} column removed`);
-    };
+    }, [isEditable, q.id, q.extra_columns?.length]);
     const printQuotation = () => {
         document.body.classList.add("printing-quotation");
         const cleanup = () => document.body.classList.remove("printing-quotation");
@@ -942,10 +936,9 @@ function QuotationOverview({ q }: {
           </section>
           <section><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Project proposal</p><h2 className="mt-1 grid grid-cols-2 gap-y-2 text-base font-bold leading-relaxed text-foreground">{spacedQuotationTitle(q.title, db).split(/ {6,}/).filter(Boolean).map((title, index) => <span key={index} className="min-w-0 whitespace-normal break-words pr-4">{title}</span>)}</h2>{q.parent_quotation_id && <p className="mt-1 text-[11px] text-muted-foreground">Revision of {db.quotations.find((x) => x.id === q.parent_quotation_id)?.quotation_no || "earlier quotation"}</p>}</section>
       <section className="quotation-scope-section overflow-visible rounded-lg border border-border print:overflow-hidden">
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2"><div><p className="text-xs font-bold">Scope & pricing</p><p className="text-[10px] text-muted-foreground">Room-wise measured quantities and agreed rates</p></div><div className="no-print flex items-center gap-2">{isEditable && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => void addExtraColumn()}><Plus className="mr-1 h-3 w-3"/>Add work column</Button>}{isEditable && <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">Draft · editable</span>}</div></div>
+        <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2"><div><p className="text-xs font-bold">Scope & pricing</p><p className="text-[10px] text-muted-foreground">Room-wise measured quantities and agreed rates</p></div><div className="no-print flex items-center gap-2">{isEditable && <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">Draft · editable</span>}</div></div>
         {isEditable ? <div className="no-print"><QuotationLineItemEditor quotationId={q.id} items={q.scope_lines} articles={db.master.articles}/></div> : null}
         <div className={isEditable ? "hidden print:block" : "block"}><QuotationScopeTable quotation={q}/></div>
-        {isEditable && (q.extra_columns || []).length ? <QuotationExtraWorkEditor quotation={q} onRemoveColumn={removeExtraColumn}/> : null}
       </section>
       <section className="ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-x-8 gap-y-2 rounded-lg border border-border bg-muted/20 p-3 text-xs">
         <span className="text-muted-foreground">Subtotal</span><span className="text-right font-mono font-medium">{formatINR(q.subtotal)}</span>
@@ -1083,7 +1076,6 @@ function quotationLineAreaLabel(line: import("@/lib/rdash/types").LineItem): str
 }
 
 function QuotationScopeTable({ quotation }: { quotation: import("@/lib/rdash/types").Quotation }) {
-    const columns = quotation.extra_columns || [];
     const workSubcategories = useRDashStore((state) => state.db.master.workSubcategories);
     return <div className="overflow-x-auto">
       <table className="quotation-table w-full border-collapse text-left text-xs">
@@ -1092,7 +1084,6 @@ function QuotationScopeTable({ quotation }: { quotation: import("@/lib/rdash/typ
           <th className="px-2 py-2 font-semibold">Area / room</th>
           <th className="px-2 py-2 text-right font-semibold">Qty</th>
           <th className="px-2 py-2 text-right font-semibold">Rate</th>
-          {columns.map((column) => <th key={column.id} className="max-w-28 px-2 py-2 text-right font-semibold">{column.label}</th>)}
           <th className="px-3 py-2 text-right font-semibold">Line total</th>
         </tr></thead>
         <tbody>{quotation.scope_lines.map((line) => <tr key={line.id} className="border-t border-slate-200 align-top">
@@ -1100,50 +1091,13 @@ function QuotationScopeTable({ quotation }: { quotation: import("@/lib/rdash/typ
           <td className="px-2 py-2 text-slate-600">{quotationLineAreaLabel(line)}</td>
           <td className="px-2 py-2 text-right font-mono">{line.quantity}</td>
           <td className="px-2 py-2 text-right font-mono">{formatINR(line.rate)}</td>
-          {columns.map((column) => <td key={column.id} className="px-2 py-2 text-right font-mono">{line.extra_amounts?.[column.id] ? formatINR(line.extra_amounts[column.id]) : "—"}</td>)}
           <td className="px-3 py-2 text-right font-mono font-semibold">{formatINR(line.amount)}</td>
         </tr>)}</tbody>
         <tfoot><tr className="border-t-2 border-slate-300 bg-slate-50 font-semibold">
           <td className="px-3 py-2" colSpan={4}>Scope subtotal</td>
-          {columns.map((column) => <td key={column.id} className="px-2 py-2 text-right font-mono">{formatINR(quotation.scope_lines.reduce((sum, line) => sum + (line.extra_amounts?.[column.id] || 0), 0))}</td>)}
           <td className="px-3 py-2 text-right font-mono">{formatINR(quotation.subtotal)}</td>
         </tr></tfoot>
       </table>
-    </div>;
-}
-
-function QuotationExtraWorkEditor({ quotation, onRemoveColumn }: {
-    quotation: import("@/lib/rdash/types").Quotation;
-    onRemoveColumn: (column: import("@/lib/rdash/types").QuotationExtraColumn) => Promise<void>;
-}) {
-    const updateQuotationItem = useRDashStore((state) => state.updateQuotationItem);
-    const columns = quotation.extra_columns || [];
-    return <div className="no-print border-t border-border bg-muted/10 p-3">
-      <div className="mb-2"><p className="text-xs font-bold">Additional work by room</p><p className="text-[10px] text-muted-foreground">Enter an amount for each optional work column. These amounts are included in the line and quotation totals.</p></div>
-      <div className="overflow-x-auto rounded-md border border-border bg-background">
-        <table className="w-full min-w-max border-collapse text-xs">
-          <thead><tr className="bg-muted/50 text-[10px] uppercase tracking-wide text-muted-foreground">
-            <th className="min-w-40 px-3 py-2 text-left">Area / room</th>
-            {columns.map((column) => <th key={column.id} className="min-w-32 px-2 py-2 text-right"><span className="inline-flex items-center gap-1">{column.label}<button type="button" onClick={() => void onRemoveColumn(column)} className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Remove ${column.label} column`}><X className="h-3 w-3"/></button></span></th>)}
-            <th className="min-w-24 px-3 py-2 text-right">Line total</th>
-          </tr></thead>
-          <tbody>{quotation.scope_lines.map((line) => <tr key={line.id} className="border-t border-border">
-            <td className="px-3 py-2"><p className="font-medium">{quotationLineAreaLabel(line)}</p><p className="max-w-48 truncate text-[10px] text-muted-foreground">{line.title}</p></td>
-            {columns.map((column) => <td key={column.id} className="px-2 py-1.5"><div className="flex items-center rounded border border-border bg-card px-1.5 py-1 font-mono focus-within:border-primary"><span className="mr-1 text-[10px] text-muted-foreground">₹</span><input type="number" min="0" step="1" defaultValue={line.extra_amounts?.[column.id] || ""} placeholder="0" aria-label={`${column.label} amount for ${quotationLineAreaLabel(line)}`} onBlur={(event) => {
-                const parsed = event.currentTarget.value.trim() === "" ? 0 : Number(event.currentTarget.value);
-                if (!Number.isFinite(parsed) || parsed < 0) {
-                    toast.error("Enter a valid amount of zero or more");
-                    event.currentTarget.value = String(line.extra_amounts?.[column.id] || "");
-                    return;
-                }
-                if (parsed === (line.extra_amounts?.[column.id] || 0)) return;
-                updateQuotationItem(quotation.id, line.id, { extra_amounts: { ...(line.extra_amounts || {}), [column.id]: parsed } });
-              }} className="w-20 bg-transparent text-right outline-none"/></div></td>)}
-            <td className="px-3 py-2 text-right font-mono font-semibold">{formatINR(line.amount)}</td>
-          </tr>)}</tbody>
-          <tfoot><tr className="border-t border-border bg-muted/30 font-semibold"><td className="px-3 py-2">Column totals</td>{columns.map((column) => <td key={column.id} className="px-2 py-2 text-right font-mono">{formatINR(quotation.scope_lines.reduce((sum, line) => sum + (line.extra_amounts?.[column.id] || 0), 0))}</td>)}<td className="px-3 py-2 text-right font-mono text-primary">{formatINR(quotation.subtotal)}</td></tr></tfoot>
-        </table>
-      </div>
     </div>;
 }
 
@@ -1349,7 +1303,7 @@ function QuotationLineItemEditor({ quotationId, items, articles, }: {
       </div>
 
       {items.length === 0 ? (<div className="px-3 py-6 text-center text-xs text-muted-foreground">
-          No line items yet. Click "Add item" to build the quotation.
+          No line items yet. Click "Add work" to build the quotation.
         </div>) : (items.map((it, itemIndex) => (<React.Fragment key={it.id}>
           {quotation?.grouping === "area" && (itemIndex === 0 || (items[itemIndex - 1].area_id || items[itemIndex - 1].area_chips?.[0]?.area_id) !== (it.area_id || it.area_chips?.[0]?.area_id)) && (() => {
               const areaId = it.area_id || it.area_chips?.[0]?.area_id;
@@ -1615,7 +1569,7 @@ function QuotationLineItemEditor({ quotationId, items, articles, }: {
             <button type="button" onClick={() => setAdding(false)} className="rounded p-1 text-muted-foreground hover:bg-accent" aria-label="Cancel add"><X className="h-3.5 w-3.5"/></button>
           </div>
         </div>) : (<button type="button" onClick={() => setAdding(true)} className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-border py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground">
-          <Plus className="h-3.5 w-3.5"/> Add item
+          <Plus className="h-3.5 w-3.5"/> Add work
         </button>)}
       <Dialog open={Boolean(itemFilesId)} onOpenChange={(open) => { if (!open) setItemFilesId(null); }}>
         <DialogContent>
@@ -3099,4 +3053,5 @@ function InventoryOverview({ inv }: {
       <EntityFilesCard entityType="inventory" entityId={inv.id} title="Inventory evidence" manage showEmpty />
     </div>);
 }
+
 
