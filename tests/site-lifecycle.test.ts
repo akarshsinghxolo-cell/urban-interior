@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { buildSeedDatabase } from "../src/lib/rdash/seed";
 import {
   advanceSiteStage,
@@ -219,6 +219,8 @@ function quotationFixture(overrides: Partial<RDashDatabase["quotations"][number]
 }
 
 describe("site stage wirings in the existing store actions", () => {
+  beforeEach(() => vi.setSystemTime(new Date(NOW)));
+  afterEach(() => vi.useRealTimers());
   test("sending a quotation advances its Site to quoted; a customer-level quotation is skipped", () => {
     const db = siteDatabase("planning");
     db.quotations = [

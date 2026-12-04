@@ -89,6 +89,7 @@ export const CUSTOMER_VENDOR_COLLECTIONS = Object.freeze([
 export const CUSTOMER_CONTRACTOR_COLLECTIONS = Object.freeze([
   "master.contractors",
   "master.contractorRates",
+  "contractorBids",
 ] as const);
 
 /**

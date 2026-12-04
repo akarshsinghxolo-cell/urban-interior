@@ -173,6 +173,10 @@ function authError(status: number, errorCode: string, msg: string): Response {
 /* ------------------------------------------------------------------ seeding */
 
 function refreshGeneratedColumns(table: string, row: Row): void {
+  const entityData = row.data as Row | null;
+  if (isEntityTable(table) && entityData) {
+    for (const field of ["customer_id", "site_id"]) row[`${field}_gen`] = entityData[field] || null;
+  }
   // entity_master_staff.auth_user_id_gen is GENERATED ALWAYS AS
   // (nullif(data->>'auth_user_id','')) STORED in the real database.
   if (table === "entity_master_staff") {
@@ -431,7 +435,9 @@ function parseOrFilters(url: URL): Filter[] {
   const orValue = url.searchParams.get("or");
   if (!orValue) return [];
   const filters: Filter[] = [];
-  for (const term of splitTopLevel(orValue)) {
+  // PostgREST wraps the entire OR expression, separately from each in-list.
+  const expression = orValue.startsWith("(") && orValue.endsWith(")") ? orValue.slice(1, -1) : orValue;
+  for (const term of splitTopLevel(expression)) {
     const filter = parseFilterTerm(term.trim());
     if (filter) filters.push(filter);
   }
@@ -564,8 +570,10 @@ function virtualContractorRateRows(): Row[] {
 
 function readRows(req: Request, url: URL, table: string, source?: Row[]): Response {
   const rows = source ?? (table === "entity_contractor_rate_read" ? virtualContractorRateRows() : tables.get(table) ?? []);
-  const filters = [...parseQueryFilters(url), ...parseOrFilters(url)];
-  const matched = rows.filter((row) => filters.every((filter) => rowMatchesFilter(row, filter)));
+  const filters = parseQueryFilters(url);
+  const alternatives = parseOrFilters(url);
+  const matched = rows.filter((row) => filters.every((filter) => rowMatchesFilter(row, filter))
+    && (!alternatives.length || alternatives.some((filter) => rowMatchesFilter(row, filter))));
   const total = matched.length;
 
   const ordered = sortRows(matched, parseOrder(url.searchParams.get("order")));

@@ -34,19 +34,21 @@ export function CustomerSalesProgress({ customerId }: { customerId: string }) {
       return <article key={work.id} className="min-w-0 rounded-lg border border-border bg-background p-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1"><h4 className="whitespace-normal break-words text-sm font-semibold">{workRequiredDisplayTitle(db.master.workSubcategories, work)}</h4><p className="mt-1 text-xs text-muted-foreground">{site?.name || "Customer-level requirement"}</p></div>
-          <StatusBadge label={progress.label} />
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-2 sm:ml-auto">
+            {activeQuotes.map((quote) => <Button key={quote.id} size="sm" variant="outline" className="h-auto max-w-full whitespace-normal break-words text-left" onClick={() => openDetail("quotation", quote.id, "customerDesk")}>{quote.quotation_no} · {quote.status}</Button>)}
+            <StatusBadge label={progress.label} />
+          </div>
         </div>
         <div className="my-3 h-1.5 rounded-full bg-muted" role="progressbar" aria-label={`${progress.label}: ${progress.percent}%`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}><div className="h-full rounded-full bg-primary" style={{ width: `${progress.percent}%` }} /></div>
         <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
           <span>Visits: {visits.length}</span><span>Verified measurements: {measurements.length}</span><span>Active quotations: {activeQuotes.length}</span><span>Work orders: {orders.length}</span>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => openDetail("workRequired", work.id, "customerDesk")}>{status === "on_hold" || status === "lost" ? "Review held / lost work" : "Open requirement"}</Button>
+          <Button size="sm" variant="outline" title="What the customer needs: scope, areas, measurements and linked quotations" onClick={() => openDetail("workRequired", work.id, "customerDesk")}>{status === "on_hold" || status === "lost" ? "Review held / lost work" : "View scope & measurements"}</Button>
           <SalesDecision work={work} />
           {["new", "contacted"].includes(status) && <Button size="sm" onClick={() => openCreateDialog({ kind: "visit", customerId, siteId: work.site_id, workRequiredId: work.id })}>Schedule visit</Button>}
           {["visit_scheduled", "measurement_done"].includes(status) && <Button size="sm" onClick={() => openCreateDialog({ kind: "quotation", customerId, siteId: work.site_id, workRequiredId: work.id })}>Prepare quotation</Button>}
-          {activeQuotes.map((quote) => <Button key={quote.id} size="sm" variant="outline" onClick={() => openDetail("quotation", quote.id, "customerDesk")}>{quote.quotation_no} · {quote.status}</Button>)}
-          {orders.map((order) => <Button key={order.id} size="sm" variant="outline" onClick={() => openDetail("workOrder", order.id, "customerDesk")}>Open work order</Button>)}
+          {orders.map((order) => <Button key={order.id} size="sm" variant="outline" title="Contractor, schedule, materials, progress and costs for this approved work" onClick={() => openDetail("workOrder", order.id, "customerDesk")}>Track execution · {order.work_order_no}</Button>)}
         </div>
       </article>;
     })}

@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { areaDependencySummary } from "@/lib/rdash/business-rules";
 import { buildQuotationShareText, shareQuotationText } from "@/lib/rdash/quotation-share";
-import { canPermanentlyDeleteQuotation } from "@/lib/rdash/store/quotations-helpers";
+import { canPermanentlyDeleteQuotation, unallocatedQuotationLines } from "@/lib/rdash/store/quotations-helpers";
 import { quotationLineAmount, quotationRateForAmount } from "@/lib/rdash/quotation-extra-columns";
 import { spacedQuotationTitle } from "@/lib/rdash/quotation-work-choices";
 import { confirmDialog } from "./ConfirmDialog";
@@ -792,7 +792,7 @@ function AuditEntityOverview({ event }: { event: any }) {
       {entityTab === "before/after" && <AuditChangeRows changes={beforeAfter}/>}      
       {entityTab === "linked record" && (target ? <LinkedRow icon={<ArrowRight className="h-3.5 w-3.5"/>} label="Open affected record" value={`${titleCase(String(target.kind))} · ${event.entity_label || event.entity_id}`} onClick={() => openDetail(target.kind, target.id)}/> : <EmptyContext label="This audit event does not point to an openable record."/>)}
       {entityTab === "actor" && <div className="rounded-lg border border-border bg-background p-3 text-xs"><p className="font-bold">{event.actor}</p><p className="mt-1 text-muted-foreground">Role: {event.actor_role || "System"}</p><p className="mt-1 text-muted-foreground">Thread: {event.thread_id || "—"}</p><p className="mt-1 text-muted-foreground">Source module: {event.source_module || "—"}</p></div>}
-      {entityTab === "recovery" && <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs"><p className="font-bold text-warning">Recovery / reversal</p><p className="mt-1 text-muted-foreground">This panel shows exactly what changed. Safe rollback should be implemented per domain action, not as a blind JSON restore.</p><Button size="sm" variant="outline" className="mt-3" disabled>Rollback requires domain-specific approval</Button></div>}
+      {entityTab === "recovery" && <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs"><p className="font-bold text-warning">Correction guidance</p><p className="mt-1 text-muted-foreground">Audit history is read-only. Open the affected record and use its correction, revision or cancellation action so approvals and linked records stay consistent.</p>{target && <Button size="sm" variant="outline" className="mt-3" onClick={() => openDetail(target.kind, target.id)}>Open affected record</Button>}</div>}
     </div>;
 }
 
@@ -810,7 +810,7 @@ function MediaEntityOverview({ file }: { file: any }) {
       {entityTab === "preview" && <><FilePreview file={assetPreview(file)} controls className="mb-3"/><div className="grid gap-3 sm:grid-cols-3"><EntityStat label="Business links" value={usageCount}/><EntityStat label="Kind" value={titleCase(file.kind || "file")}/><EntityStat label="Status" value={titleCase(file.status || "active")}/></div><div className="mt-3 rounded-lg border border-border bg-background p-3 text-xs"><p className="text-sm font-bold">{file.file_name}</p><p className="mt-1 text-muted-foreground">{file.storage_mode?.replaceAll("_", " ")} · {file.mime_type || "unknown type"} · {file.tags?.join(", ") || "no tags"}</p>{file.web_view_link ? <a className="mt-2 inline-flex text-primary hover:underline" href={file.web_view_link} target="_blank" rel="noreferrer">Open original Drive file</a> : null}</div></>}
       {entityTab === "links" && <div className="space-y-2">{attachments.map((link: any) => { const target = attachmentOwnerPanelTarget(db, link.entity_type, link.entity_id); return <LinkedRow key={link.id} icon={<FileText className="h-3.5 w-3.5"/>} label={link.entity_label || titleCase(link.entity_type)} value={`${titleCase(link.role)} · ${titleCase(link.visibility)}`} onClick={target ? () => { openDetail(target.kind, target.id); } : undefined}/>; })}{staffDocs.map((doc: any) => { const staff = db.master.staff.find((row: any) => row.id === doc.staff_id); return <LinkedRow key={doc.id} icon={<User className="h-3.5 w-3.5"/>} label={`${staff?.name || doc.staff_id} · ${titleCase(doc.document_type.replaceAll("_", " "))}`} value={titleCase(doc.status)} onClick={() => { openDetail("staff" as any, doc.staff_id); }}/>; })}{!attachments.length && !staffDocs.length ? <EmptyContext label="No direct entity attachments found."/> : null}</div>}
       {entityTab === "catalogue" && <div className="space-y-2">{catalogue ? <div className="rounded-md border border-border bg-muted/20 p-2 text-xs"><p className="font-semibold">Catalogue: {catalogue.title}</p><p className="mt-1 text-[10px] text-muted-foreground">{catalogue.catalog_type || "catalogue"} · customer sendable {catalogue.sendable_to_customer ? "yes" : "no"}</p></div> : null}{reference ? <div className="rounded-md border border-border bg-muted/20 p-2 text-xs"><p className="font-semibold">Reference media: {reference.title}</p><p className="mt-1 text-[10px] text-muted-foreground">{reference.tags?.join(", ") || "No tags"}</p></div> : null}{!catalogue && !reference ? <EmptyContext label="This media is not registered as a catalogue/reference resource."/> : null}</div>}
-      {entityTab === "actions" && <div className="grid gap-2 sm:grid-cols-2"><Button size="sm" variant="outline" onClick={() => window.open(file.web_view_link, "_blank", "noopener,noreferrer")}><FileText className="mr-1.5 h-3.5 w-3.5"/>Open Drive file</Button><Button size="sm" variant="outline" onClick={() => toast.info("Verification/archival should be done from the owning media module") }><Check className="mr-1.5 h-3.5 w-3.5"/>Verify usage</Button></div>}
+      {entityTab === "actions" && <div className="grid gap-2 sm:grid-cols-2">{/^https?:\/\//i.test(file.web_view_link || "") ? <Button size="sm" variant="outline" asChild><a href={file.web_view_link} target="_blank" rel="noreferrer"><FileText className="mr-1.5 h-3.5 w-3.5"/>Open original file</a></Button> : <p className="text-xs text-muted-foreground">The original file link is unavailable.</p>}<Button size="sm" variant="outline" onClick={() => setEntityTab("links")}><Check className="mr-1.5 h-3.5 w-3.5"/>View linked records</Button></div>}
     </div>;
 }
 
@@ -819,7 +819,6 @@ function QuotationOverview({ q }: {
 }) {
     const updateQuotation = useRDashStore((s) => s.updateQuotation);
     const openQuotationAcceptanceDialog = useRDashStore((s) => s.openQuotationAcceptanceDialog);
-    const setActiveModule = useRDashStore((s) => s.setActiveModule);
     const reviseQuotationWithHolds = useRDashStore((s) => s.reviseQuotationWithHolds);
     const renegotiateQuotation = useRDashStore((s) => s.renegotiateQuotation);
     const openDetail = useRDashStore((s) => s.openDetail);
@@ -828,6 +827,8 @@ function QuotationOverview({ q }: {
     const db = useRDashStore((s) => s.db);
     const st = quotationStatusStyle(q.status);
     const isEditable = q.status === "draft";
+    const unallocatedLines = unallocatedQuotationLines(q);
+    const updateQuotationItem = useRDashStore((s) => s.updateQuotationItem);
     const [reviseOpen, setReviseOpen] = React.useState(false);
     const [heldIds, setHeldIds] = React.useState<Set<string>>(new Set());
     const [holdReason, setHoldReason] = React.useState("");
@@ -935,6 +936,16 @@ function QuotationOverview({ q }: {
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs sm:border-l sm:border-border sm:pl-3"><div><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Issued</dt><dd className="mt-0.5 font-medium">{formatDate(q.created_at)}</dd></div><div><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Valid until</dt><dd className="mt-0.5 font-medium">{formatDate(q.valid_until)}</dd></div><div><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Revision</dt><dd className="mt-0.5 font-medium">{q.revision_no}</dd></div><div><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Scope lines</dt><dd className="mt-0.5 font-medium">{q.scope_lines.length}</dd></div></dl>
           </section>
           <section><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Project proposal</p><h2 className="mt-1 grid grid-cols-2 gap-y-2 text-base font-bold leading-relaxed text-foreground">{spacedQuotationTitle(q.title, db).split(/ {6,}/).filter(Boolean).map((title, index) => <span key={index} className="min-w-0 whitespace-normal break-words pr-4">{title}</span>)}</h2>{q.parent_quotation_id && <p className="mt-1 text-[11px] text-muted-foreground">Revision of {db.quotations.find((x) => x.id === q.parent_quotation_id)?.quotation_no || "earlier quotation"}</p>}</section>
+      {unallocatedLines.length > 0 && <section role="alert" className="no-print rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs">
+        <p className="font-semibold">Some priced items are not linked to a work scope</p>
+        <p className="mt-1">They appear in the quotation total but cannot enter accepted scope or contractor work orders until assigned.{!isEditable && " Use the revision / variation action below to correct the scope; existing approvals are preserved."}</p>
+        {unallocatedLines.map((line) => <div key={line.id} className="mt-2 flex flex-wrap items-center gap-2"><span>{line.title} · {formatINR(line.amount)}</span>{isEditable && <select aria-label={`Work scope for ${line.title}`} defaultValue="" className="max-w-full rounded-md border border-input bg-card p-2" onChange={(event) => {
+          const coverage = q.coverage.find((entry) => entry.id === event.target.value);
+          if (!coverage) return;
+          try { updateQuotationItem(q.id, line.id, { work_required_id: coverage.work_required_id, site_id: q.site_id, area_id: line.area_id && coverage.area_ids.includes(line.area_id) ? line.area_id : undefined }); }
+          catch (error) { toast.error(error instanceof Error ? error.message : "Could not link this item."); }
+        }}><option value="" disabled>Choose work scope…</option>{q.coverage.map((coverage) => <option key={coverage.id} value={coverage.id}>{coverage.coverage_label}</option>)}</select>}</div>)}
+      </section>}
       <section className="quotation-scope-section overflow-visible rounded-lg border border-border print:overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2"><div><p className="text-xs font-bold">Scope & pricing</p><p className="text-[10px] text-muted-foreground">Room-wise measured quantities and agreed rates</p></div><div className="no-print flex items-center gap-2">{isEditable && <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">Draft · editable</span>}</div></div>
         {isEditable ? <div className="no-print"><QuotationLineItemEditor quotationId={q.id} items={q.scope_lines} articles={db.master.articles}/></div> : null}
@@ -974,7 +985,7 @@ function QuotationOverview({ q }: {
         {q.status !== "cancelled" && q.work_order_ids.length === 0 && (<Button size="sm" onClick={() => openQuotationAcceptanceDialog(q.id)}>
             <CheckCircle2 className="mr-1.5 h-3.5 w-3.5"/> Accept selected scope
           </Button>)}
-        {q.status === "accepted" && q.work_order_ids.length === 0 && (<Button size="sm" onClick={() => setActiveModule("siteExecution")}>
+        {q.status === "accepted" && q.work_order_ids.length === 0 && site && (<Button size="sm" onClick={() => openDetail("site", site.id)}>
             <ArrowRight className="mr-1.5 h-3.5 w-3.5"/> Open contractor bidding
           </Button>)}
         {q.work_order_ids.length > 0 && (<Button size="sm" variant="outline" onClick={() => openDetail("workOrder", q.work_order_ids[0])}>
@@ -1703,7 +1714,7 @@ function JobOverview({ j }: {
         icon: React.ReactNode;
         count?: number;
     }> = [
-        { key: "overview", label: "Overview", icon: <Building2 className="h-3.5 w-3.5"/> },
+        { key: "overview", label: "Execution details", icon: <Building2 className="h-3.5 w-3.5"/> },
         { key: "bidding", label: "Bidding", icon: <Gavel className="h-3.5 w-3.5"/>, count: jobBidsCount },
         { key: "settlement", label: "Settlement", icon: <HandCoins className="h-3.5 w-3.5"/>, count: settlementCount },
     ];
@@ -1751,6 +1762,7 @@ function JobOverviewBody({ j }: {
                 ? "Customer supplies material — record issue/proof only; do not create company vendor procurement"
                 : "Material responsibility is not set — choose it before procurement planning";
     return (<div className="p-4">
+      <p className="mb-3 text-xs text-muted-foreground">A work order assigns approved work to a contractor. Track dates, materials, progress and costs here. The contractor award is a cost commitment, not the customer quotation price.</p>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <Avatar name={(j.customer_name || "Customer")} size={42}/>
@@ -1821,7 +1833,7 @@ function JobOverviewBody({ j }: {
       <div className="mt-4 space-y-1.5">
         <LinkedRow icon={<User className="h-3.5 w-3.5"/>} label="Customer" value={customer?.name || (j.customer_name || "Customer")} onClick={customer ? () => openDetail("customer", customer.id) : undefined}/>
         <LinkedRow icon={<MapPin className="h-3.5 w-3.5"/>} label="Field Visits" value={`${visits.length} visit${visits.length === 1 ? "" : "s"}`} onClick={() => setActiveModule("fieldOperations")}/>
-        <LinkedRow icon={<Gavel className="h-3.5 w-3.5"/>} label="Contractor Matching" value={j.contractor_name || "Open matching"} onClick={() => setActiveModule("siteExecution")}/>
+        {j.contractor_id && <LinkedRow icon={<Gavel className="h-3.5 w-3.5"/>} label="Assigned contractor" value={j.contractor_name || "View contractor"} onClick={() => { if (j.contractor_id) openDetail("contractor", j.contractor_id); }}/>}
         <LinkedRow icon={<FileText className="h-3.5 w-3.5"/>} label="BOQ" value={boq ? boq.title : "Not created"} onClick={boq ? () => openDetail("boq", boq.id) : undefined}/>
         <LinkedRow icon={<Package className="h-3.5 w-3.5"/>} label="Purchase Orders" value={`${pos.length} POs`} onClick={() => setActiveModule("procurementInventory")}/>
         <LinkedRow icon={<Truck className="h-3.5 w-3.5"/>} label="GRNs" value={`${grns.length} receipts`} onClick={() => setActiveModule("grn")}/>
@@ -2578,7 +2590,6 @@ function AreaOverview({ area }: {
 }) {
     const db = useRDashStore((s) => s.db);
     const openDetail = useRDashStore((s) => s.openDetail);
-    const setActiveModule = useRDashStore((s) => s.setActiveModule);
     const archiveArea = useRDashStore((s) => s.archiveArea);
     const [archiveOpen, setArchiveOpen] = React.useState(false);
     const [archiveReason, setArchiveReason] = React.useState("");
@@ -2602,7 +2613,7 @@ function AreaOverview({ area }: {
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         {site && <Button size="sm" variant="outline" onClick={() => openDetail("site", site.id)}><Building2 className="mr-1.5 h-3.5 w-3.5"/> Site</Button>}
-        {!area.is_archived && <Button size="sm" onClick={() => setActiveModule("siteExecution")}><MapPin className="mr-1.5 h-3.5 w-3.5"/> Capture / revise measurement</Button>}
+        {!area.is_archived && site && <Button size="sm" onClick={() => openDetail("site", site.id)}><MapPin className="mr-1.5 h-3.5 w-3.5"/> Site scope & measurements</Button>}
         {!area.is_archived && <Button size="sm" variant="outline" onClick={() => setArchiveOpen(true)}><Trash2 className="mr-1.5 h-3.5 w-3.5"/> Archive Area</Button>}
       </div>
       <Dialog open={archiveOpen} onOpenChange={setArchiveOpen}>
@@ -2642,7 +2653,6 @@ function WorkRequiredOverview({ work }: {
 }) {
     const db = useRDashStore((s) => s.db);
     const openDetail = useRDashStore((s) => s.openDetail);
-    const setActiveModule = useRDashStore((s) => s.setActiveModule);
     const site = db.sites.find((row) => row.id === work.site_id);
     const areas = db.areas.filter((area) => work.area_ids.includes(area.id));
     const quotes = db.quotations.filter((quote) => quote.coverage.some((coverage) => coverage.work_required_id === work.id));
@@ -2652,6 +2662,7 @@ function WorkRequiredOverview({ work }: {
       <div className="flex flex-wrap items-center gap-2">
         <StatusPill label={titleCase(work.status)} tone={work.status === "completed" || work.status === "awarded" || work.status === "in_progress" ? "success" : work.status === "lost" || work.status === "on_hold" ? "destructive" : "default"}/>
       </div>
+      <p className="mt-3 text-xs text-muted-foreground">Work Required describes what the customer wants and where. This page connects its scope and measurements to quotations and approved contractor work. It is not another quotation or work order.</p>
       <div className="mt-3 grid grid-cols-3 gap-2">
         <MetricMini label="Areas" value={areas.length}/>
         <MetricMini label="Quotes" value={quotes.length}/>
@@ -2660,7 +2671,7 @@ function WorkRequiredOverview({ work }: {
       {work.description ? <div className="mt-4 rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">{work.description}</div> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         {site && <Button size="sm" variant="outline" onClick={() => openDetail("site", site.id)}><Building2 className="mr-1.5 h-3.5 w-3.5"/> {site.name}</Button>}
-        <Button size="sm" onClick={() => setActiveModule("siteExecution")}><Wrench className="mr-1.5 h-3.5 w-3.5"/> Open execution flow</Button>
+        {workOrders.map((order) => <Button key={order.id} size="sm" onClick={() => openDetail("workOrder", order.id)}><Wrench className="mr-1.5 h-3.5 w-3.5"/> Track execution · {order.work_order_no}</Button>)}
       </div>
       <EntityFilesCard entityType="workRequired" entityId={work.id} title="Requirement files" manage showEmpty />
       <ContextSection title={`Covered Areas (${areas.length})`}>
@@ -2670,7 +2681,7 @@ function WorkRequiredOverview({ work }: {
         {quotes.length ? quotes.map((quote) => <LinkedRow key={quote.id} icon={<FileText className="h-3.5 w-3.5"/>} label={quote.quotation_no} value={`${titleCase(quote.status)} · ${formatINRShort(quote.total_amount)}`} onClick={() => openDetail("quotation", quote.id)}/>) : <EmptyContext label="Measure the covered areas, then prepare a customer quotation."/>}
       </ContextSection>
       <ContextSection title={`Award Path (${acceptedScopes.length})`}>
-        {acceptedScopes.length ? acceptedScopes.map((scope) => { const order = scope.work_order_id ? db.workOrders.find((row) => row.id === scope.work_order_id) : undefined; return <div key={scope.id} className="rounded-md border border-border bg-muted/20 p-2"><LinkedRow icon={<Gavel className="h-3.5 w-3.5"/>} label={scope.label} value={order ? `${order.work_order_no} · ${titleCase(order.status)}` : titleCase(scope.status)} onClick={() => { if (order) openDetail("workOrder", order.id); else setActiveModule("siteExecution"); }}/><EntityFilesCard entityType="accepted_scope" entityId={scope.id} title="Acceptance files" manage showEmpty /></div>; }) : <EmptyContext label="After customer acceptance, invite contractor bids before a work order can be created."/>}
+        {acceptedScopes.length ? acceptedScopes.map((scope) => { const order = scope.work_order_id ? db.workOrders.find((row) => row.id === scope.work_order_id) : undefined; return <div key={scope.id} className="rounded-md border border-border bg-muted/20 p-2"><LinkedRow icon={<Gavel className="h-3.5 w-3.5"/>} label={scope.label} value={order ? `${order.work_order_no} · ${titleCase(order.status)}` : titleCase(scope.status)} onClick={() => { if (order) openDetail("workOrder", order.id); else if (site) openDetail("site", site.id); else openDetail("quotation", scope.quotation_id); }}/><EntityFilesCard entityType="accepted_scope" entityId={scope.id} title="Acceptance files" manage showEmpty /></div>; }) : <EmptyContext label="After customer acceptance, invite contractor bids before a work order can be created."/>}
       </ContextSection>
     </div>);
 }
@@ -3067,5 +3078,4 @@ function InventoryOverview({ inv }: {
       <EntityFilesCard entityType="inventory" entityId={inv.id} title="Inventory evidence" manage showEmpty />
     </div>);
 }
-
 

@@ -292,7 +292,11 @@ function customerExtensionPlan(
   }
 
   if (allowed.vendors) addFullCollections(plan, ["master.vendors"]);
-  if (allowed.contractors) addFullCollections(plan, ["master.contractors", "master.contractorRates"]);
+  if (allowed.contractors) {
+    addFullCollections(plan, ["master.contractors", "master.contractorRates"]);
+    addJsonValues(plan, "contractorBids", "accepted_scope_id", idsFor(database, "acceptedScopes"));
+    addJsonValues(plan, "contractorBids", "work_order_id", workOrderIds);
+  }
 
   if (allowed.finance) {
     for (const collection of [

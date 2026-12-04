@@ -32,6 +32,7 @@ import { staffNameForId } from "@/lib/rdash/staff-directory";
 import { isCustomerLinked } from "@/lib/rdash/customer-relations";
 import { customerHistoryEntries, type CustomerHistoryEntry } from "@/lib/rdash/customer-desk-queries";
 import { acceptedScopeOverlapsCoverage } from "@/lib/rdash/store/quotations-helpers";
+import { customerCommercialSummary } from "@/lib/rdash/customer-commercial-summary";
 import {
   formatDate,
   formatINR,
@@ -91,11 +92,13 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
   const [createWorkRequiredSiteId, setCreateWorkRequiredSiteId] = React.useState<string | null>(null);
   const [captureWorkRequiredId, setCaptureWorkRequiredId] = React.useState<string | null>(null);
   const [advanceDialogOpen, setAdvanceDialogOpen] = React.useState(false);
+  const [selectedSiteId, setSelectedSiteId] = React.useState<string | null>(null);
 
   if (!customer) return <EmptyState title="Customer not found" description="This Customer record is no longer available." />;
 
   const customerNotes = customer.notes?.trim();
   const sites = db.sites.filter((row) => row.customer_id === customerId && !row.is_archived);
+  const selectedSite = sites.find((site) => site.id === selectedSiteId) || sites[0];
   const mobile = sanitizeIndianMobile(customer.phone);
   const whatsappHref = customerWhatsappHref(customer.whatsapp || customer.phone);
   const siteDirections = sites.map((site) => ({
@@ -176,12 +179,12 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
   const relatedWorkflowFiles = relatedFiles.filter((row) => row.entity_id !== customerId);
   const historyEntries = customerHistoryEntries(db, customerId);
 
-  const totalAccepted = acceptedScopes.reduce((sum, row) => sum + (row.accepted_value || 0), 0);
+  const commercial = customerCommercialSummary(db, customerId);
   const unlinkedReceipts = receipts.filter((row) => !row.payment_id).reduce((sum, row) => sum + row.amount, 0);
   const paymentMirror = payments.reduce((sum, row) => sum + (row.received_amount || (row.status === "received" ? row.amount : 0)), 0);
   const totalReceived = unlinkedReceipts + paymentMirror;
-  const totalInvoiced = invoices.reduce((sum, row) => sum + (row.total_amount || 0), 0);
-  const totalReceivable = invoices.reduce((sum, row) => sum + (row.balance_amount || 0), 0);
+  const totalInvoiced = invoices.filter((row) => row.status !== "cancelled").reduce((sum, row) => sum + (row.total_amount || 0), 0);
+  const totalReceivable = invoices.filter((row) => row.status !== "cancelled").reduce((sum, row) => sum + (row.balance_amount || 0), 0);
   const vendorLiability = vendorBills.reduce((sum, row) => sum + (row.total_amount || 0), 0);
   const contractorIncurred = contractorCosts.reduce((sum, row) => sum + (row.amount || 0), 0);
 
@@ -199,6 +202,16 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
     { key: "history", label: `History & notes (${historyEntries.length})`, icon: <Activity className="h-3.5 w-3.5" /> },
     { key: "files", label: `Files (${references.length + relatedFiles.length})`, icon: <FileText className="h-3.5 w-3.5" /> },
   ];
+
+  const sections: Array<{ label: string; tabs: ContextCustomerTab[] }> = [
+    { label: "Overview", tabs: ["overview"] },
+    { label: "Sales & quotations", tabs: ["pipeline", "quotations"] },
+    { label: `Sites (${sites.length})`, tabs: ["sites"] },
+    { label: "Finance", tabs: ["payments", "invoices", "advances", "liabilities"] },
+    { label: "Activity", tabs: ["tasks", "visits", "history"] },
+    { label: "Files", tabs: ["files"] },
+  ];
+  const section = sections.find((entry) => entry.tabs.includes(tab)) ?? sections[0];
 
   return (
     <div className="rounded-[var(--panel-radius)] border border-border bg-card p-4 shadow-card">
@@ -238,18 +251,14 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
         </DropdownMenu>}
         <Button size="sm" onClick={() => openCreateDialog({ kind: "quotation", customerId })}><FileText className="mr-1 h-3.5 w-3.5" />Create quotation</Button>
         <Button size="sm" variant="outline" onClick={() => openCreateDialog({ kind: "visit", customerId })}><MapPin className="mr-1 h-3.5 w-3.5" />Schedule visit</Button>
-        <Button size="sm" variant="outline" onClick={() => openActionDialog("record-payment", customerId)}><Wallet className="mr-1 h-3.5 w-3.5" />Add collection milestone</Button>
-        <Button size="sm" variant="outline" onClick={() => selectTab("sites")}>Manage site work</Button>
-        <Button size="sm" variant="outline" onClick={() => selectTab("payments")}>Manage payments</Button>
       </div>
 
-      <div className="rd-scroll mt-4 flex gap-1 overflow-x-auto border-b border-border pb-2">
-        {tabs.map((entry) => (
-          <button key={entry.key} type="button" onClick={() => selectTab(entry.key)} className={`flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold ${tab === entry.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>
-            {entry.icon}{entry.label}
-          </button>
-        ))}
-      </div>
+      <nav aria-label="Customer sections" className="mt-4 flex flex-wrap gap-1 border-b border-border pb-2">
+        {sections.map((entry) => <button key={entry.tabs[0]} type="button" aria-current={entry === section ? "page" : undefined} onClick={() => selectTab(entry.tabs[0])} className={`rounded-md px-3 py-2 text-xs font-semibold ${entry === section ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{entry.label}</button>)}
+      </nav>
+      {section.tabs.length > 1 && <nav aria-label={`${section.label} views`} className="mt-2 flex flex-wrap gap-1">
+        {tabs.filter((entry) => section.tabs.includes(entry.key)).map((entry) => <button key={entry.key} type="button" aria-current={tab === entry.key ? "page" : undefined} onClick={() => selectTab(entry.key)} className={`flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold ${tab === entry.key ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted"}`}>{entry.icon}{entry.label}</button>)}
+      </nav>}
 
       <div className="mt-4">
         {tab === "pipeline" && <CustomerSalesProgress customerId={customerId} />}
@@ -257,12 +266,17 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
           <div className="space-y-4">
             <section>
               <h3 className="mb-2 text-xs font-bold uppercase text-muted-foreground">Financial Summary</h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <MetricCard label="Accepted" value={formatINRShort(totalAccepted)} tone="primary" />
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+                <MetricCard label="Quoted Amount" value={formatINR(commercial.quoted)} hint="Current draft, sent and accepted quotes; includes tax" tone="default" />
+                <MetricCard label="Accepted scope" value={formatINR(commercial.accepted)} hint="Approved work scope before tax" tone="primary" />
                 <MetricCard label="Collected" value={formatINRShort(totalReceived)} tone="success" />
                 <MetricCard label="Invoiced" value={formatINRShort(totalInvoiced)} tone="default" />
                 <MetricCard label="Receivable" value={formatINRShort(totalReceivable)} tone="warning" />
               </div>
+              {commercial.unallocated.map((entry) => <div key={entry.quotationId} role="alert" className="mt-2 rounded-md border border-warning/30 bg-warning/5 p-3 text-xs">
+                <p><strong>{formatINR(entry.amount)} is not assigned to a work scope.</strong> {entry.titles.join(", ")} is included in {entry.quotationNo}, but is not part of its accepted scope total. Review the quotation; issued work orders are not changed automatically.</p>
+                <Button size="sm" variant="outline" className="mt-2" onClick={() => openDetail("quotation", entry.quotationId)}>Review quotation scope</Button>
+              </div>)}
               {overlappingAcceptedScopeIds.size > 0 && <div role="alert" className="mt-2 flex items-start gap-2 rounded-md border border-warning/30 bg-warning/5 p-2.5 text-xs text-foreground"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning"/><span><strong>Commercial review required:</strong> {overlappingAcceptedScopeIds.size} active accepted scope(s) overlap across different quotations. The Accepted total keeps the stored values visible but should not be relied on until the earlier or replacement scope is cancelled.</span></div>}
             </section>
             {customerNotes && <section aria-label="Customer notes">
@@ -274,7 +288,7 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
               <div className="grid gap-2 sm:grid-cols-2">
                 {sites.map((site) => {
                   const financials = siteFinancials(db, site.id);
-                  return <button key={site.id} type="button" onClick={() => selectTab("sites")} className="rounded-lg border border-border bg-background p-3 text-left hover:bg-accent/20">
+                  return <button key={site.id} type="button" onClick={() => { setSelectedSiteId(site.id); selectTab("sites"); }} className="rounded-lg border border-border bg-background p-3 text-left hover:bg-accent/20">
                     <p className="font-semibold">{site.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{site.locality || site.city || site.address || "Location pending"}</p>
                     <div className="mt-2 grid grid-cols-3 gap-1 text-[10px]"><span>Collected {formatINRShort(financials.collected)}</span><span>Invoiced {formatINRShort(financials.invoiced)}</span><span>Due {formatINRShort(financials.receivable)}</span></div>
@@ -283,6 +297,16 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
                 {!sites.length && <EmptyState title="No sites" description="Add the first Customer Site to define Areas and Work Required." />}
               </div>
             </section>
+            <details className="rounded-lg border border-border p-3 text-sm">
+              <summary className="cursor-pointer font-semibold">How this customer's work is organised</summary>
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs">
+                <li><strong>Customer:</strong> the person or company, with all sites and money in one place.</li>
+                <li><strong>Site → Areas → Work Required:</strong> where the work is, its measurements, and what the customer wants.</li>
+                <li><strong>Quotation → Accepted scope:</strong> the price offered, then the specific work approved by the customer.</li>
+                <li><strong>Work order:</strong> the contractor assignment, dates, materials, progress and costs for approved work.</li>
+                <li><strong>Finance:</strong> collection milestones, receipts, invoices and outstanding bills. A quote is not a payment.</li>
+              </ol>
+            </details>
             <CustomerMediaGallery customerId={customerId} />
           </div>
         )}
@@ -290,7 +314,8 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
         {tab === "sites" && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3"><h3 className="text-xs font-bold uppercase text-muted-foreground">Sites</h3><Button size="sm" onClick={() => setCustomerForm({ autoAddSite: true })}><Plus className="mr-1 h-3.5 w-3.5" />Add site</Button></div>
-            {sites.map((site) => {
+            {sites.length > 1 && <label className="block text-xs font-semibold">Select site<select className="mt-1 block w-full rounded-md border border-input bg-card p-2 text-sm" value={selectedSite?.id} onChange={(event) => setSelectedSiteId(event.target.value)}>{sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}</select></label>}
+            {(selectedSite ? [selectedSite] : []).map((site) => {
               const siteAreas = db.areas.filter((row) => row.site_id === site.id && !row.is_archived);
               return <section key={site.id} className="rounded-lg border border-border bg-background p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -465,4 +490,3 @@ function CustomerHistoryView({ customerId, entries }: { customerId: string; entr
     {!entries.length && <EmptyState title="No history yet" description="Customer business events and team notes will appear here." />}
   </div>;
 }
-

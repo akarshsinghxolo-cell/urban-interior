@@ -6,10 +6,12 @@ const source = async (path: string) => testFile(path).text();
 describe("Customer Site / Area / Work Required ownership", () => {
   test("Customer portfolio presents Work Required grouped by its Customer Site Areas", async () => {
     const portfolio = await source("src/components/rdash/modules/CustomerDeskPortfolio.tsx");
+    const siteExecution = await source("src/components/rdash/modules/SiteExecutionModule.tsx");
     expect(portfolio).toContain("siteAreas");
-    expect(portfolio).toContain("work.area_ids.map");
-    expect(portfolio).toContain("workRequiredDisplayTitle");
-    expect(portfolio).toContain("Capture detailed area");
+    expect(portfolio).toContain("<SiteExecutionWorkspace");
+    expect(siteExecution).toContain("work.area_ids.map");
+    expect(siteExecution).toContain("workRequiredDisplayTitle");
+    expect(siteExecution).toContain("Capture detailed area");
   });
 
   test("advanced whole-Site detailed-area capture is implemented only once under Customer", async () => {

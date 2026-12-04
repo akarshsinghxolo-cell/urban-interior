@@ -55,7 +55,7 @@ import { assertQuotationRelations, assertWorkOrderRelations } from "../../busine
 import { cascadeDelete } from "../../integrity/cascade";
 import { advanceSitesStage } from "../../site-lifecycle";
 import { findOpenLinkedFollowup } from "../finance-helpers";
-import { acceptedScopeOverlapsCoverage, canPermanentlyDeleteQuotation, coverageAcceptedValue, quotationAcceptanceWarnings, resolveQuotationDefaults } from "../quotations-helpers";
+import { acceptedScopeOverlapsCoverage, canPermanentlyDeleteQuotation, coverageAcceptedValue, quotationAcceptanceWarnings, resolveQuotationDefaults, unallocatedQuotationLines } from "../quotations-helpers";
 import { areaChipQuantity, groupedQuotationScopeLines, itemOptionPairs, workRequiredTitleFromSelection } from "../../work-types";
 import { quotationLineAmount, quotationTotals } from "../../quotation-extra-columns";
 import {
@@ -1239,6 +1239,9 @@ export function createQuotationsSlice(ctx: StoreContext): QuotationsState {
                 throw new Error("Cancelled quotation versions are historical and cannot be accepted. Open the current revision instead.");
             if (quotation.work_order_ids.length)
                 throw new Error("Quotation is already linked to a Work Order and cannot be accepted again.");
+            const unallocated = unallocatedQuotationLines(quotation);
+            if (unallocated.length)
+                throw new Error(`Link every priced item to Work Required before accepting: ${unallocated.map((line) => line.title).join(", ")}. No amount has been accepted.`);
             const requestedIds = options.coverageIds?.length
                 ? Array.from(new Set(options.coverageIds))
                 : quotation.coverage

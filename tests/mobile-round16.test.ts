@@ -53,9 +53,9 @@ describe("Mobile round 16 — restored Customer Desk", () => {
     expect(desk).not.toContain("|| db.customers[0]");
   });
 
-  test("restored Customer portfolio tabs scroll horizontally inside the drawer", async () => {
+  test("Customer portfolio groups wrap inside the drawer without hiding finance tabs", async () => {
     const portfolio = await source("src/components/rdash/modules/CustomerDeskPortfolio.tsx");
-    expectTokens(portfolio, ["rd-scroll mt-4 flex gap-1 overflow-x-auto border-b border-border"]);
+    expectTokens(portfolio, ['aria-label="Customer sections"', "mt-4 flex flex-wrap gap-1 border-b border-border"]);
     expect(portfolio).toContain('key: "payments"');
     expect(portfolio).toContain('key: "liabilities"');
   });

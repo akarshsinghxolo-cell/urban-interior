@@ -46,6 +46,13 @@ export function coverageAcceptedValue(quotation: Quotation, coverage: import("..
     return (Math.round(matchingLines.reduce((sum, line) => sum + line.amount, 0) * 100) / 100);
 }
 
+/** A priced custom row must belong to a coverage before it can be accepted. */
+export function unallocatedQuotationLines(quotation: Pick<Quotation, "scope_lines" | "coverage">) {
+    return quotation.scope_lines.filter((line) => line.amount !== 0 && !quotation.coverage.some((coverage) =>
+        coverage.work_required_id === line.work_required_id
+        && (!line.area_id || coverage.area_ids.includes(line.area_id))));
+}
+
 export function acceptedScopeOverlapsCoverage(
     scope: Pick<AcceptedScope, "work_required_id" | "area_ids" | "status">,
     coverage: Pick<QuotationCoverage, "work_required_id" | "area_ids">,
