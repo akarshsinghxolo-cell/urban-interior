@@ -60,6 +60,7 @@ test.describe("auth", () => {
   test("the owner-approved static super-owner credential signs in through the real form", async ({
     page,
   }) => {
+    test.skip(!SUPER_OWNER_PASSWORD, "Static owner e2e requires RDASH_OWNER_PASSWORD in the test environment.");
     await page.goto("/signin");
     await expect(page).toHaveURL(/\/signin/, { timeout: 90_000 });
     await page.getByLabel("Work email").fill(SUPER_OWNER_EMAIL);

@@ -16,7 +16,7 @@ export function GET() {
   const supabaseConfigured = isSupabaseConfigured();
   const sessionConfigured = hasSessionSecret || usingDevFallback;
 
-  const ownerEmail = process.env.UC_OWNER_EMAIL || "akarshsingh4@gmail.com";
+  const ownerEmail = process.env.RDASH_OWNER_EMAIL || process.env.UC_OWNER_EMAIL || "akarshsingh4@gmail.com";
 
   return NextResponse.json({
     status: sessionConfigured && supabaseConfigured ? "ok" : "misconfigured",

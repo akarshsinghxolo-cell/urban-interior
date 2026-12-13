@@ -17,22 +17,21 @@ function walkSourceFiles(dir: string): string[] {
 }
 
 describe("server authentication source security", () => {
-  test("keeps the owner-approved static super-owner credential anchored", () => {
-    // Restored by owner request. The bypass stays anchored to its documented
-    // env overrides and the seeded "staff-owner" Staff record, and the
-    // Supabase path remains the only route for everyone else.
-    expectTokens(authSource, ["SUPER_OWNER", "akarshsingh4@gmail.com"]);
-    expectTokens(authSource, ['process.env.UC_SUPER_OWNER_STAFF_ID || "staff-owner"']);
+  test("keeps the owner-approved credential server-configured", () => {
+    // The static owner session is still anchored to one Staff record, but its
+    // password must come from a server-only environment variable.
+    expectTokens(authSource, ["SUPER_OWNER", "process.env.RDASH_OWNER_PASSWORD"]);
+    expectTokens(authSource, ['process.env.RDASH_OWNER_STAFF_ID || process.env.UC_SUPER_OWNER_STAFF_ID || "staff-owner"']);
+    expectTokens(authSource, ["passwords: OWNER_PASSWORD ? [OWNER_PASSWORD] : []"]);
     expectTokens(authSource, ["email === SUPER_OWNER.email && matchesOwnerPassword(password)"]);
+    expect(authSource).not.toMatch(/Akarsh@\d/);
     expect(
       authSource.indexOf("matchesOwnerPassword(password)"),
     ).toBeLessThan(authSource.indexOf("return supabaseCredentialSession(email, password);"));
   });
 
   test("leaks the owner credential into no source file outside the server auth module", () => {
-    // The super-owner PASSWORD literal may exist only in auth.ts (server-only
-    // module). The owner email is public config metadata (health/config) and
-    // is not scanned here.
+    // A real owner password must never be committed to any source file.
     const offenders = walkSourceFiles(join(repositoryRoot, "src"))
       .filter((file) => !file.endsWith(join("src", "lib", "rdash", "server", "auth.ts")))
       .filter((file) => readFileSync(file, "utf8").includes("Akarsh@"));
@@ -98,5 +97,6 @@ describe("server authentication source security", () => {
     const example = readFileSync(join(repositoryRoot, ".env.example"), "utf8");
     expect(example).toContain("replace_me");
     expect(example).not.toMatch(/UC_OWNER_PASSWORD\s*=\s*["'][^"']+["']/);
+    expect(example).toContain("RDASH_OWNER_PASSWORD");
   });
 });

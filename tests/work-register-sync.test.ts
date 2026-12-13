@@ -8,7 +8,7 @@ describe("shared Urban Castle Work Register", () => {
     const registerModule = await readFile("src/components/rdash/modules/WorkRegisterModule.tsx", "utf8");
     const route = await readFile("src/app/api/work-register/route.ts", "utf8");
     const migration = await readFile(
-      "supabase/migrations/20261130154852_add_shared_work_register_state.sql",
+      "supabase/migrations/20261130155538_add_shared_work_register_state.sql",
       "utf8",
     );
 

@@ -252,23 +252,26 @@ async function supabaseCredentialSession(email: string, password: string): Promi
  *
  * The workspace owner must always be able to sign in — even while Supabase
  * Auth is unconfigured — because this account authorizes every other user
- * through the User Approvals module. When UC_OWNER_PASSWORD is set it
- * replaces the defaults entirely; the defaults accept the credential with
- * and without its trailing dot, because the original hardcoded literal
- * recorded the dotted spelling and both were used interchangeably.
+ * through the User Approvals module. The password is required from the
+ * server-only environment; there is intentionally no source fallback.
  */
+const OWNER_PASSWORD = (
+    process.env.RDASH_OWNER_PASSWORD || process.env.UC_OWNER_PASSWORD || ""
+).trim();
+
 const SUPER_OWNER = {
     userId: "super-owner",
-    email: (process.env.UC_OWNER_EMAIL || "akarshsingh4@gmail.com").trim().toLowerCase(),
+    email: (
+        process.env.RDASH_OWNER_EMAIL || process.env.UC_OWNER_EMAIL || "akarshsingh4@gmail.com"
+    ).trim().toLowerCase(),
     name: "Akarsh Singh",
-    staffId: process.env.UC_SUPER_OWNER_STAFF_ID || "staff-owner",
-    passwords: process.env.UC_OWNER_PASSWORD
-        ? [process.env.UC_OWNER_PASSWORD]
-        : ["Akarsh@123", "Akarsh@123."],
+    staffId: process.env.RDASH_OWNER_STAFF_ID || process.env.UC_SUPER_OWNER_STAFF_ID || "staff-owner",
+    passwords: OWNER_PASSWORD ? [OWNER_PASSWORD] : [],
 } as const;
 
 /** Constant-time comparison: digest both sides so length never leaks. */
 function matchesOwnerPassword(candidate: string): boolean {
+    if (SUPER_OWNER.passwords.length === 0) return false;
     const candidateDigest = createHash("sha256").update(candidate).digest();
     return SUPER_OWNER.passwords.some((allowed) =>
         timingSafeEqual(candidateDigest, createHash("sha256").update(allowed).digest()),

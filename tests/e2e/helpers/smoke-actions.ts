@@ -20,8 +20,8 @@ export const QA_OWNER_PASSWORD = "urban-castle-qa-password";
  * static owner bypass fails CI — exactly the regression that once shipped
  * silently and locked the owner out.
  */
-export const SUPER_OWNER_EMAIL = "akarshsingh4@gmail.com";
-export const SUPER_OWNER_PASSWORD = "Akarsh@123";
+export const SUPER_OWNER_EMAIL = process.env.RDASH_OWNER_EMAIL || process.env.UC_OWNER_EMAIL || "akarshsingh4@gmail.com";
+export const SUPER_OWNER_PASSWORD = process.env.RDASH_OWNER_PASSWORD || process.env.UC_OWNER_PASSWORD || "";
 
 /** The live pulse strip on the Workdesk dashboard. */
 export function pulseRegion(page: Page) {

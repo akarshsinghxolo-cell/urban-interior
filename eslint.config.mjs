@@ -66,6 +66,10 @@ const eslintConfig = [
       ".next/**",
       "out/**",
       "build/**",
+      // The embedded Work Register is a vendored/generated browser bundle.
+      // Its source is maintained outside this Next.js application; lint the
+      // application source and keep the bundle covered by its own smoke test.
+      "public/Task/**",
       "next-env.d.ts",
       "examples/**",
       "skills/**",

@@ -49,7 +49,7 @@ describe("user and Staff removal", () => {
   });
 
   test("login deletion detaches canonical Staff before hard-deleting Supabase Auth", async () => {
-    const migration = await testFile("supabase/migrations/20261014063545_detach_staff_login_identity.sql").text();
+    const migration = await testFile("supabase/migrations/20261014064415_detach_staff_login_identity.sql").text();
     const server = await testFile("src/lib/rdash/server/auth-users.ts").text();
     const route = await testFile("src/app/api/auth/users/route.ts").text();
     const approvals = await testFile("src/components/rdash/modules/UserApprovalsModule.tsx").text();

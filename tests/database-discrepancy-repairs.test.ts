@@ -74,7 +74,7 @@ describe("database discrepancy repairs", () => {
   });
 
   test("migration preserves evidence and enforces the repaired contracts", () => {
-    const sql = readFileSync(new URL("../supabase/migrations/20261023141147_repair_database_discrepancies.sql", import.meta.url), "utf8");
+    const sql = readFileSync(new URL("../supabase/migrations/20261023141816_repair_database_discrepancies.sql", import.meta.url), "utf8");
     expect(sql).toContain("deduplicated_record_ids");
     expect(sql).toContain("entity_attendance_workspace_staff_date_uidx");
     expect(sql).toContain("entity_quotations_workspace_active_number_uidx");
