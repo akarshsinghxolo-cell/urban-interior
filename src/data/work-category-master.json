@@ -1354,13 +1354,7 @@
             "p": ""
           }
         ]
-      }
-    ]
-  },
-  {
-    "id": "sr",
-    "name": "Staircase Railing",
-    "items": [
+      },
       {
         "id": "sr_ms",
         "name": "MS Staircase Railing",

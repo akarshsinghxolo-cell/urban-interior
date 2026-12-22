@@ -57,7 +57,7 @@ test("contractor reuses catalogue work types and adds new capabilities above sav
   await page.goto("/workspace/contractors");
   await page.getByRole("button", { name: "Add contractor", exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "Add New Contractor", exact: true });
-  await dialog.getByPlaceholder("Contractor / firm name", { exact: true }).fill(name);
+  await dialog.getByPlaceholder("Contractor name (optional)", { exact: true }).fill(name);
   await dialog.getByLabel("Primary number", { exact: true }).fill(`90000${String(Date.now()).slice(-5)}`);
   await dialog.getByPlaceholder("City", { exact: true }).fill("Gorakhpur");
   await dialog.getByRole("button", { name: "False Ceiling", exact: true }).click();
@@ -93,7 +93,7 @@ test("contractor saves multiple categories, subcategories and unpriced work type
   await page.goto("/workspace/contractors");
   await page.getByRole("button", { name: "Add contractor", exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "Add New Contractor", exact: true });
-  await dialog.getByPlaceholder("Contractor / firm name", { exact: true }).fill(`QA multi-trade ${Date.now()}`);
+  await dialog.getByPlaceholder("Contractor name (optional)", { exact: true }).fill(`QA multi-trade ${Date.now()}`);
   await dialog.getByLabel("Primary number", { exact: true }).fill(`91000${String(Date.now()).slice(-5)}`);
   await dialog.getByPlaceholder("City", { exact: true }).fill("Gorakhpur");
   const selections = [

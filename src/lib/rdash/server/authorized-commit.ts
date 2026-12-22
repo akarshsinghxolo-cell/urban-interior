@@ -139,6 +139,19 @@ function sanitizeWorkspaceOperations(operations: WorkspaceOperation[]): Workspac
         upsert: (operation.upsert || []).map((row) => canonicalizeCustomerRow(row)),
       };
     }
+    if (operation.collection === "master.contractors") {
+      return {
+        ...operation,
+        upsert: (operation.upsert || []).map((row) => {
+          const safe: Record<string, unknown> = {
+            ...row,
+            name: String(row.name || "").trim() || String(row.legal_name || "").trim() || "Unnamed contractor",
+          };
+          delete safe.status;
+          return safe;
+        }),
+      };
+    }
     if (operation.collection !== "master.staff") return operation;
     return {
       ...operation,

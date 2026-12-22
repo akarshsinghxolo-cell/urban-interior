@@ -1,5 +1,6 @@
 import type { Customer } from "./types";
 import { normalizeCustomerRow } from "./customer-record";
+import { normalizeContractorIdentity } from "./contractor-profile";
 import sourceCategories from "@/data/work-category-master.json";
 import { normalizeStorageMaster } from "./storage";
 import type { Article, ArticleVariant, LineItem, Master, MasterUnit, RDashDatabase, VendorRate, WorkCategory, WorkRequiredArticle, WorkSubcategory, } from "./types";
@@ -441,6 +442,7 @@ function normalizeCustomers(rows: unknown): Customer[] {
 }
 export function prepareWorkspaceData(db: Partial<RDashDatabase>): RDashDatabase {
     const master = normalizeCatalogMaster(db.master || ({} as Master));
+    master.contractors = (master.contractors || []).map(normalizeContractorIdentity);
     const safe = <T,>(xs: T[] | undefined | null): T[] => (Array.isArray(xs) ? xs : []);
     return {
         ...(db as RDashDatabase),

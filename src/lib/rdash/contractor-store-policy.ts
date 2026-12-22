@@ -83,7 +83,7 @@ function synchronizeWorkTypeCatalog(store: RDashStore, capabilities: ContractorC
 /**
  * Permanent contractor-domain guard installed at the public store boundary.
  * Every normal add/update/rate write goes through the same canonical
- * normalization, duplicate, permission, lifecycle and rate-projection rules.
+ * normalization, duplicate, permission and rate-projection rules.
  */
 export function installContractorStorePolicy(store: RDashStore): void {
   if (installedStores.has(store as object)) return;
@@ -135,14 +135,13 @@ export function installContractorStorePolicy(store: RDashStore): void {
       id,
       capabilitiesOverride,
     });
-    const activating = before.status !== "active" && normalized.status === "active";
-    const validationError = contractorProfileValidationError(normalized, { activating });
+    const validationError = contractorProfileValidationError(normalized);
     if (validationError) throw new Error(validationError);
     const duplicateError = hardDuplicateError(state, normalized, id);
     if (duplicateError) throw new Error(duplicateError);
 
     synchronizeWorkTypeCatalog(store, normalized.work_capabilities || []);
-    originalUpdateContractor(id, normalized as never);
+    originalUpdateContractor(id, { ...normalized, status: undefined } as never);
     synchronizeRateProjection(store, id);
   });
 

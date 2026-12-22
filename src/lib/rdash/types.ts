@@ -1744,12 +1744,6 @@ export interface Contractor {
     duplicate_of_id?: ID;
     duplicate_resolved_at?: string;
     duplicate_resolution_note?: string;
-    // FIX-CONTRACTOR-BATCH2 / F.13: Soft-delete / archive support. A
-    // contractor can be deactivated (status="inactive") or reactivated
-    // (status="active") from the ContractorDetailModule. Inactive contractors
-    // remain in the master for historical lookup but are filtered out of
-    // bid-invitation and direct-award dropdowns.
-    status?: "onboarding" | "active" | "on_hold" | "blacklisted" | "inactive";
     // FIX-CONTRACTOR-BATCH2 / F.16: Timestamp of the last
     // recomputeContractorPerformance call. Persisted so the
     // ContractorPerformanceModule can show "last recomputed" alongside the

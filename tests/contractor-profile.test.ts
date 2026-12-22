@@ -48,7 +48,8 @@ describe("canonical contractor profile", () => {
       id: "con-1", name: "  Mr Das  ", phone: "+91 98765 43210", alternate_phone: "+91 91234 56789", city: " Gorakhpur ", source_partner_id: "sp-1",
       work_capabilities: [{ subcategory_id: "sub-paint", work_type_rates: [budgetRate, { ...budgetRate, labour_rate: 22 }, premiumRate] }],
     }, db(), { id: "con-1" });
-    expect(normalized).toMatchObject({ name: "Mr Das", phone: "9876543210", alternate_phone: "9123456789", city: "Gorakhpur", status: "onboarding", source_partner_name: "Architect One", categories: ["Painting"] });
+    expect(normalized).toMatchObject({ name: "Mr Das", phone: "9876543210", alternate_phone: "9123456789", city: "Gorakhpur", source_partner_name: "Architect One", categories: ["Painting"] });
+    expect(normalized).not.toHaveProperty("status");
     expect(normalized.work_capabilities?.[0].work_type_rates).toEqual([{ ...budgetRate, labour_rate: 22 }, premiumRate]);
   });
 
@@ -99,6 +100,12 @@ describe("canonical contractor profile", () => {
 });
 
 describe("contractor validation and duplicate prevention", () => {
+  test("uses the firm name when the contractor name is unavailable", () => {
+    const normalized = normalizeContractorForWrite({ legal_name: "Gauri Steel And Aluminium" }, db());
+    expect(normalized).toMatchObject({ name: "Gauri Steel And Aluminium", legal_name: "Gauri Steel And Aluminium" });
+    expect(contractorProfileValidationError({ legal_name: "Gauri Steel And Aluminium" })).toBeNull();
+  });
+
   test("create requires phone, city and at least one capability", () => {
     expect(contractorProfileValidationError({ name: "Mr Das", phone: "9876543210", city: "Gorakhpur", work_capabilities: [] }, { isCreate: true })).toBe("Select at least one work capability for the contractor.");
   });

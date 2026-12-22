@@ -196,11 +196,17 @@ test("contractor profile keeps execution and finance linked on mobile", async ({
   await expect(page).toHaveURL(/work-orders\/wo-das-ceiling/);
 });
 
-test("a contractor can be created without a photo and survives a reload", async ({ page }) => {
-  const name = `QA photo-optional contractor ${Date.now()}`;
+test("a firm-only contractor has no lifecycle status and survives a reload", async ({ page }) => {
+  const name = `QA firm-only contractor ${Date.now()}`;
   await page.goto("/workspace/contractors");
   await page.getByRole("button", { name: "Add contractor", exact: true }).click();
-  await page.getByPlaceholder("Contractor / firm name", { exact: true }).fill(name);
+  const dialog = page.getByRole("dialog", { name: "Add New Contractor", exact: true });
+  await expect(dialog.getByRole("option", { name: "Onboarding", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Staircase Railing", exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Railing Work", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "MS Staircase Railing", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "SS Staircase Railing", exact: true })).toBeVisible();
+  await dialog.getByPlaceholder("Firm / registered name", { exact: true }).fill(name);
   await page.getByLabel("Primary number", { exact: true }).fill(`90000${String(Date.now()).slice(-5)}`);
   await page.getByPlaceholder("City", { exact: true }).fill("Gorakhpur");
   await page.getByRole("button", { name: "False Ceiling", exact: true }).click();

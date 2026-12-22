@@ -2,8 +2,6 @@ import type { RDashDatabase, WorkSubcategory } from "./types";
 import { workSubcategoryCategoryIds, workTypesForSubcategory } from "./work-types";
 import { isValidIndianMobile, sanitizeIndianMobile } from "./phone-validation";
 
-export type ContractorLifecycleStatus = "onboarding" | "active" | "on_hold" | "blacklisted" | "inactive";
-
 type ContractorWorkTypeRate = {
   work_type_id: string;
   work_type_name?: string;
@@ -46,7 +44,6 @@ export type ContractorProfileRecord = {
   deadline_commitment?: string;
   source_partner_id?: string;
   source_partner_name?: string;
-  status?: ContractorLifecycleStatus | string;
   categories?: string[];
   work_capabilities?: ContractorCapability[];
   available_workers?: number;
@@ -65,13 +62,26 @@ const CONTRACTOR_PROFILE_KEYS = new Set<keyof ContractorProfileRecord>([
   "id", "name", "legal_name", "phone", "alternate_phone", "city", "locality", "address",
   "trade", "rating", "reliability_score", "on_time_pct", "past_jobs_count", "specializations",
   "latitude", "longitude", "photo_attachment_id", "business_card_attachment_id", "reliability_rating", "politeness_rating",
-  "worker_count_range", "deadline_commitment", "source_partner_id", "source_partner_name", "status", "categories",
+  "worker_count_range", "deadline_commitment", "source_partner_id", "source_partner_name", "categories",
   "work_capabilities", "available_workers", "service_radius_km", "notes", "compliance_documents", "duplicate_of_id",
   "duplicate_resolved_at", "duplicate_resolution_note", "performance_recomputed_at",
 ]);
 
 function canonicalContractorInput(input: ContractorProfileRecord): ContractorProfileRecord {
   return Object.fromEntries(Object.entries(input).filter(([key]) => CONTRACTOR_PROFILE_KEYS.has(key as keyof ContractorProfileRecord)));
+}
+
+export function contractorDisplayName(input: Pick<ContractorProfileRecord, "name" | "legal_name">): string {
+  return String(input.name || "").trim() || String(input.legal_name || "").trim() || "Unnamed contractor";
+}
+
+function contractorWriteName(input: Pick<ContractorProfileRecord, "name" | "legal_name">): string {
+  return String(input.name || "").trim() || String(input.legal_name || "").trim();
+}
+
+export function normalizeContractorIdentity<T extends ContractorProfileRecord>(input: T): T {
+  const { status: _removedLifecycleStatus, ...record } = input as T & { status?: unknown };
+  return { ...record, name: contractorDisplayName(record) } as T;
 }
 
 const normalizedName = (value?: string) => String(value || "").toLowerCase()
@@ -186,7 +196,7 @@ export function contractorMasterRecordForCreate(input: ContractorProfileRecord, 
   return {
     ...canonicalInput,
     id,
-    name: String(input.name || "New contractor"),
+    name: contractorWriteName(input),
     past_jobs_count: Number.isFinite(Number(input.past_jobs_count)) ? Number(input.past_jobs_count) : 0,
     specializations: Array.isArray(input.specializations) ? input.specializations : [],
     work_capabilities: Array.isArray(input.work_capabilities) ? input.work_capabilities : [],
@@ -194,7 +204,6 @@ export function contractorMasterRecordForCreate(input: ContractorProfileRecord, 
     compliance_documents: Array.isArray(input.compliance_documents)
       ? input.compliance_documents.filter((document) => document.source !== "contractor_profile")
       : [],
-    status: input.status || "onboarding",
   };
 }
 
@@ -289,11 +298,10 @@ export function contractorDuplicateConflicts(
 
 export function contractorProfileValidationError(
   candidate: ContractorProfileRecord,
-  options: { isCreate?: boolean; activating?: boolean } = {},
+  options: { isCreate?: boolean } = {},
 ): string | null {
-  if (!String(candidate.name || "").trim()) return "Contractor name is required.";
+  if (!String(candidate.name || candidate.legal_name || "").trim()) return "Enter a contractor name or firm name.";
   const phone = sanitizeIndianMobile(candidate.phone);
-  const alternatePhone = sanitizeIndianMobile(candidate.alternate_phone);
   if (!isValidIndianMobile(candidate.phone)) return "Enter a valid 10-digit Indian contractor primary number starting with 6, 7, 8, or 9.";
   if (!isValidIndianMobile(candidate.alternate_phone)) return "Enter a valid 10-digit Indian contractor secondary number starting with 6, 7, 8, or 9.";
   for (const value of [candidate.available_workers, candidate.service_radius_km]) {
@@ -308,9 +316,9 @@ export function contractorProfileValidationError(
       }
     }
   }
-  if (options.isCreate || options.activating) {
-    if (!phone) return "Mobile number is required for a new or newly activated contractor.";
-    if (!String(candidate.city || "").trim()) return "City is required for a new or newly activated contractor.";
+  if (options.isCreate) {
+    if (!phone) return "Mobile number is required for a new contractor.";
+    if (!String(candidate.city || "").trim()) return "City is required for a new contractor.";
     if (!(candidate.work_capabilities || []).length) return "Select at least one work capability for the contractor.";
   }
   return null;
@@ -328,7 +336,7 @@ export function normalizeContractorForWrite(
   return {
     ...canonicalContractorInput(input),
     id,
-    name: String(input.name || "").trim(),
+    name: contractorWriteName(input),
     legal_name: String(input.legal_name || "").trim() || undefined,
     phone: sanitizeIndianMobile(input.phone) || undefined,
     alternate_phone: sanitizeIndianMobile(input.alternate_phone) || undefined,
@@ -340,7 +348,6 @@ export function normalizeContractorForWrite(
     available_workers: finiteNonNegative(input.available_workers),
     service_radius_km: finiteNonNegative(input.service_radius_km),
     notes: String(input.notes || "").trim() || undefined,
-    status: input.status || "onboarding",
     work_capabilities: capabilities,
     categories: derivedContractorCategoryNames(db, capabilities),
     compliance_documents: (input.compliance_documents || []).filter((document) => document.source !== "contractor_profile"),
@@ -351,7 +358,7 @@ export function contractorFormProjection(record: ContractorProfileRecord): Contr
   const keys: Array<keyof ContractorProfileRecord> = [
     "name", "legal_name", "phone", "alternate_phone", "city", "locality", "address", "latitude", "longitude",
     "source_partner_id", "source_partner_name", "photo_attachment_id", "business_card_attachment_id", "reliability_rating",
-    "politeness_rating", "worker_count_range", "deadline_commitment", "status", "work_capabilities", "available_workers",
+    "politeness_rating", "worker_count_range", "deadline_commitment", "work_capabilities", "available_workers",
     "service_radius_km", "notes",
   ];
   return Object.fromEntries(keys.map((key) => [key, record[key]]));

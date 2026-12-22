@@ -38,7 +38,6 @@ import {
   contractorWorkTypeAverages,
   normalizeContractorForWrite,
   type ContractorCapability,
-  type ContractorLifecycleStatus,
   type ContractorProfileRecord,
 } from "@/lib/rdash/contractor-profile";
 import { createWorkTypeId, isActiveWorkTaxonomy, workTypesForSubcategory } from "@/lib/rdash/work-types";
@@ -77,7 +76,6 @@ type Draft = {
   address: string;
   city: string;
   locality: string;
-  status: ContractorLifecycleStatus;
   reliability: string;
   politeness: string;
   workerRange: string;
@@ -95,7 +93,6 @@ const EMPTY_DRAFT: Draft = {
   address: "",
   city: "",
   locality: "",
-  status: "onboarding",
   reliability: "average",
   politeness: "moderate",
   workerRange: "1-3",
@@ -109,9 +106,6 @@ const optionalNumber = (value: string): number | undefined =>
   value.trim() ? Number(value) : undefined;
 
 function draftFromRecord(record: ContractorProfileRecord): Draft {
-  const status = ["onboarding", "active", "on_hold", "blacklisted", "inactive"].includes(String(record.status))
-    ? (record.status as ContractorLifecycleStatus)
-    : "onboarding";
   return {
     name: String(record.name || ""),
     legalName: String(record.legal_name || ""),
@@ -120,7 +114,6 @@ function draftFromRecord(record: ContractorProfileRecord): Draft {
     address: String(record.address || ""),
     city: String(record.city || ""),
     locality: String(record.locality || ""),
-    status,
     reliability: String(record.reliability_rating || "average"),
     politeness: String(record.politeness_rating || "moderate"),
     workerRange: String(record.worker_count_range || "1-3"),
@@ -157,13 +150,12 @@ export function ContractorFormDialog({ open, onClose, onSaved, editId }: Contrac
 
   const [draft, setDraft] = React.useState<Draft>(EMPTY_DRAFT);
   const { latitude, longitude, coordinates, gpsLoading, resetLocation, updateCoordinates, captureGps } = usePartnerLocation(open, editId, setDraft);
-  const { uploadMedia, commitBatches, mediaLoading } = usePartnerMedia(open, "contractor", reservedId, draft.name);
+  const { uploadMedia, commitBatches, mediaLoading } = usePartnerMedia(open, "contractor", reservedId, draft.name || draft.legalName);
   const [referralQuery, setReferralQuery] = React.useState("");
   const [referralId, setReferralId] = React.useState<string>();
   const [referralOpen, setReferralOpen] = React.useState(false);
   const referralRef = React.useRef<HTMLDivElement>(null);
   useDismissOnOutside(referralOpen, () => setReferralOpen(false), referralRef);
-  const [baselineStatus, setBaselineStatus] = React.useState<string | undefined>();
   const [baselineComplianceDocuments, setBaselineComplianceDocuments] = React.useState<ContractorProfileRecord["compliance_documents"]>();
   const [contractorPhoto, setContractorPhoto] = React.useState<MediaValue>("");
   const [businessCard, setBusinessCard] = React.useState<MediaValue>("");
@@ -211,7 +203,6 @@ export function ContractorFormDialog({ open, onClose, onSaved, editId }: Contrac
       politeness_rating: draft.politeness,
       worker_count_range: draft.workerRange,
       deadline_commitment: draft.deadline,
-      status: draft.status,
       work_capabilities: capabilities.map((row) => ({
         subcategory_id: row.subcategory_id,
         subcategory_name: row.subcategory_name,
@@ -269,7 +260,6 @@ export function ContractorFormDialog({ open, onClose, onSaved, editId }: Contrac
       name: "",
       phone: "",
       city: "",
-      status: "onboarding",
       reliability_rating: "average",
       politeness_rating: "moderate",
       worker_count_range: "1-3",
@@ -303,7 +293,6 @@ export function ContractorFormDialog({ open, onClose, onSaved, editId }: Contrac
     );
     setReferralId(normalized.source_partner_id as string | undefined);
     setReferralQuery(normalized.source_partner_id ? String(normalized.source_partner_name || "") : "");
-    setBaselineStatus(String(normalized.status || "onboarding"));
     setBaselineComplianceDocuments(normalized.compliance_documents);
     setReferralOpen(false);
     setDuplicateAcknowledged(false);
@@ -320,7 +309,7 @@ export function ContractorFormDialog({ open, onClose, onSaved, editId }: Contrac
   try {
     currentPayload = buildPayload();
   } catch (error) {
-    currentPayload = { name: draft.name, status: draft.status, work_capabilities: [] };
+    currentPayload = { name: draft.name, legal_name: draft.legalName, work_capabilities: [] };
     normalizationError = error instanceof Error ? error.message : "Contractor data is invalid.";
   }
 
@@ -328,10 +317,7 @@ export function ContractorFormDialog({ open, onClose, onSaved, editId }: Contrac
   const referralError = referralQuery.trim() && !referralId
     ? "Choose an existing Source Partner from the referral search results."
     : null;
-  const formatError = contractorProfileValidationError(currentPayload, {
-    isCreate: !isEdit,
-    activating: isEdit && baselineStatus !== "active" && currentPayload.status === "active",
-  });
+  const formatError = contractorProfileValidationError(currentPayload, { isCreate: !isEdit });
   const coordinateError = coordinateInputError(coordinates);
   const duplicateConflicts = contractorDuplicateConflicts(db, currentPayload, editId);
   const hardDuplicate = duplicateConflicts.find((row) => row.hard);
@@ -509,19 +495,12 @@ export function ContractorFormDialog({ open, onClose, onSaved, editId }: Contrac
         <form onSubmit={(event) => { event.preventDefault(); void save().then((saved) => saved && onClose()); }}>
           <div className="rd-scroll max-h-[72vh] space-y-4 overflow-y-auto px-5 py-4">
             <section className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Identity and lifecycle</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Identity and contact</p>
               <div className="grid gap-2 sm:grid-cols-4">
-                <Input value={draft.name} onChange={(event) => { set("name", event.target.value); setDuplicateAcknowledged(false); }} placeholder="Contractor / firm name" autoFocus={!isEdit} className="sm:col-span-2" />
-                <Input value={draft.legalName} onChange={(event) => { set("legalName", event.target.value); setDuplicateAcknowledged(false); }} placeholder="Legal / registered name" className="sm:col-span-2" />
-                <IndianMobileInput value={draft.phone} onChange={(phone) => { set("phone", phone); setDuplicateAcknowledged(false); }} placeholder="Primary number" aria-label="Primary number" />
-                <IndianMobileInput value={draft.secondaryPhone} onChange={(secondaryPhone) => { set("secondaryPhone", secondaryPhone); setDuplicateAcknowledged(false); }} placeholder="Secondary number" aria-label="Secondary number" />
-                <select value={draft.status} onChange={(event) => set("status", event.target.value as ContractorLifecycleStatus)} className="h-10 rounded-md border border-input bg-card px-3 text-sm sm:col-span-2">
-                  <option value="onboarding">Onboarding</option>
-                  <option value="active">Active</option>
-                  <option value="on_hold">On hold</option>
-                  <option value="blacklisted">Blacklisted</option>
-                  <option value="inactive">Inactive</option>
-                </select>
+                <Input value={draft.name} onChange={(event) => { set("name", event.target.value); setDuplicateAcknowledged(false); }} placeholder="Contractor name (optional)" autoFocus={!isEdit} className="sm:col-span-2" />
+                <Input value={draft.legalName} onChange={(event) => { set("legalName", event.target.value); setDuplicateAcknowledged(false); }} placeholder="Firm / registered name" className="sm:col-span-2" />
+                <IndianMobileInput value={draft.phone} onChange={(phone) => { set("phone", phone); setDuplicateAcknowledged(false); }} placeholder="Primary number" aria-label="Primary number" className="sm:col-span-2" />
+                <IndianMobileInput value={draft.secondaryPhone} onChange={(secondaryPhone) => { set("secondaryPhone", secondaryPhone); setDuplicateAcknowledged(false); }} placeholder="Secondary number" aria-label="Secondary number" className="sm:col-span-2" />
               </div>
             </section>
 

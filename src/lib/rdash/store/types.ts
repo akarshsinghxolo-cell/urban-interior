@@ -457,14 +457,6 @@ export interface ContractorsState {
   // decision is traceable.
   holdContractorPayment: (paymentId: string, reason: string) => void;
   cancelContractorPayment: (paymentId: string, reason: string) => void;
-  // FIX-CONTRACTOR-BATCH2 / F.13: Soft-delete / archive a contractor.
-  // deactivateContractor sets status="inactive" (kept in master for
-  // historical lookup, filtered out of bid/direct-award dropdowns).
-  // activateContractor reverses it. No hard delete — preserves referential
-  // integrity with contractorBids / contractorBills / contractorPayments /
-  // contractorSettlements / workOrders.
-  deactivateContractor: (contractorId: string, reason?: string) => void;
-  activateContractor: (contractorId: string) => void;
 }
 
 // ─────────────────────────────────────────────────────────────────────────

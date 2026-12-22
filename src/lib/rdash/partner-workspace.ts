@@ -68,7 +68,7 @@ export function partnerPortfolio(db: RDashDatabase, kind: PartnerKind, partner: 
   const actions: PartnerAction[] = [];
   if (!partner.phone || !partner.city || !capabilityCount) actions.push({ id: "profile", title: "Complete partner profile", description: [!partner.phone && "mobile number", !partner.city && "city", !capabilityCount && "capabilities"].filter(Boolean).join(", "), section: "profile" });
   if (capabilityCount && !rates.length) actions.push({ id: "rates", title: "Add agreed rates", description: "Capabilities are recorded, but no rates are available yet.", section: "capabilities" });
-  if (partner.status === "onboarding") actions.push({ id: "onboarding", title: "Review onboarding", description: "Confirm the profile and capabilities, then set the partner's status in Edit profile.", section: "profile" });
+  if (kind === "vendor" && (partner as Vendor).status === "onboarding") actions.push({ id: "onboarding", title: "Review onboarding", description: "Confirm the profile and capabilities, then set the vendor's status in Edit profile.", section: "profile" });
   for (const row of purchaseOrders) {
     if (row.status === "pending_approval") actions.push({ id: row.id, title: `${row.po_no} needs approval`, description: "Review the purchase order before sending it.", section: "work", kind: "po", recordId: row.id });
     else if ((row.status === "sent" || row.status === "partially_received") && row.expected_delivery && row.expected_delivery.slice(0, 10) < today) actions.push({ id: row.id, title: `${row.po_no} delivery overdue`, description: `Expected ${row.expected_delivery.slice(0, 10)}`, section: "work", kind: "po", recordId: row.id });

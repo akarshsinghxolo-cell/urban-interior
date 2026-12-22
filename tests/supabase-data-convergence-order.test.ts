@@ -4,11 +4,11 @@ import { testFile } from "./test-file";
 describe("Supabase convergence rollout ordering", () => {
 
 
-  test("keeps Contractor capability and lifecycle statuses separate", async () => {
+  test("keeps capability and vendor statuses without a contractor lifecycle", async () => {
     const types = await testFile("src/lib/rdash/types.ts").text();
 
     expectTokens(types, ['status?: "active" | "inactive";']);
-    expectTokens(types, ['status?: "onboarding" | "active" | "on_hold" | "blacklisted" | "inactive";']);
+    expect(types).not.toContain('status?: "onboarding" | "active" | "on_hold" | "blacklisted" | "inactive";');
   });
 
   test("keeps auth-owned pending Staff access out of normal Staff edits", async () => {

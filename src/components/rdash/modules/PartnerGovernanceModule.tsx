@@ -160,7 +160,7 @@ export function PartnerGovernanceModule({ mode }: { mode: PartnerGovernanceMode 
     const canonical = partners.find((partner) => partner.id === canonicalId);
     if (!duplicate || !canonical) return;
     updatePartner(duplicate.id, {
-      status: "inactive",
+      ...(mode === "vendor" ? { status: "inactive" } : {}),
       duplicate_of_id: canonical.id,
       duplicate_resolved_at: new Date().toISOString(),
       duplicate_resolution_note: `Quarantined as a potential duplicate of ${canonical.name}. Historical references were intentionally preserved.`,
@@ -203,7 +203,7 @@ export function PartnerGovernanceModule({ mode }: { mode: PartnerGovernanceMode 
 
         <main className="min-w-0 space-y-4">
           <section className="rounded-[var(--panel-radius)] border border-border bg-card p-4 shadow-card">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-center gap-3"><Avatar name={selected.name} size={48} /><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-bold">{selected.name}</h2><StatusBadge label={titleCase(selected.status || "active")} /></div><p className="mt-0.5 text-xs text-muted-foreground">{selected.legal_name || (mode === "vendor" ? selected.category : selected.categories?.join(", ") || (capabilities[0] as any)?.work_subcategory_name) || "Legal identity not recorded"}</p></div></div>{mode === "vendor" && readiness && <StatusBadge label={readiness.ready ? "Payment release ready" : "Payment release blocked"} className={readiness.ready ? statusClass("valid") : statusClass("expired")} />}</div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-center gap-3"><Avatar name={selected.name} size={48} /><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-bold">{selected.name}</h2>{mode === "vendor" && <StatusBadge label={titleCase(selected.status || "active")} />}</div><p className="mt-0.5 text-xs text-muted-foreground">{selected.legal_name || (mode === "vendor" ? selected.category : selected.categories?.join(", ") || (capabilities[0] as any)?.work_subcategory_name) || "Legal identity not recorded"}</p></div></div>{mode === "vendor" && readiness && <StatusBadge label={readiness.ready ? "Payment release ready" : "Payment release blocked"} className={readiness.ready ? statusClass("valid") : statusClass("expired")} />}</div>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"><MetricCard label="Capabilities" value={String(capabilities.length)} tone="primary" /><MetricCard label="Documents" value={String(documents.length)} tone="default" /><MetricCard label="Expiring / expired" value={String(expiringDocumentCount + expiredDocumentCount)} tone={expiredDocumentCount > 0 ? "destructive" : "warning"} /><MetricCard label="Duplicate matches" value={String(selectedDuplicates.length)} tone={selectedDuplicates.length ? "warning" : "success"} /></div>
           </section>
 
