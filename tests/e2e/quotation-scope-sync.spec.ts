@@ -101,7 +101,7 @@ test("quotation can add new customer scope and keeps article suggestions visible
     expect.objectContaining({ work_type_id: addedWorkType.id, quantity: 145.5 }),
   ]));
 
-  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByRole("button", { name: "Add work", exact: true }).click();
   const articleSearch = page.getByPlaceholder("Type to search articles…", { exact: true });
   await articleSearch.fill("Epoxy");
   const articleList = page.getByRole("listbox", { name: "" });

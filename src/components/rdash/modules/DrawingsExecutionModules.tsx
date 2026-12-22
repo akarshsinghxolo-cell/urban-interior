@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useRDashStore } from "@/lib/rdash/store";
 import { MetricCard, StatusBadge, Avatar, EmptyState } from "../primitives";
-import { formatINR, formatINRShort, formatDate, relativeDay, titleCase } from "@/lib/rdash/format";
+import { formatINR, formatINRShort, formatDate, indiaBusinessDate, relativeDay, titleCase } from "@/lib/rdash/format";
 import { Pencil, Camera, Plus, CheckCircle2, AlertTriangle, FileImage, Upload, Trash2, X, Wrench, MapPin, Building, Hammer, Package, IndianRupee, } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -285,7 +285,7 @@ export function ExecutionLogsModule() {
     // a proof photo before the confirmation is recorded.
     const [confirmLogId, setConfirmLogId] = React.useState<string | null>(null);
     const logs = db.executionLogs;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = indiaBusinessDate();
     const todaysLogs = logs.filter((l) => l.date === today);
     const pendingMaterialConf = logs.filter((l) => !l.contractor_material_confirmed);
     const extraWorkLogs = logs.filter((l) => l.extra_work_amount && l.extra_work_amount > 0);
@@ -509,7 +509,7 @@ function ExecutionLogDialog({ onClose, onSave }: {
     const db = useRDashStore((state) => state.db);
     const [logId] = React.useState(() => reserveEntityId("execution_log"));
     const [workOrderId, setWorkOrderId] = React.useState("");
-    const [date, setDate] = React.useState(new Date().toISOString().slice(0, 10));
+    const [date, setDate] = React.useState(() => indiaBusinessDate());
     const [progressPct, setProgressPct] = React.useState("");
     const [progressDelta, setProgressDelta] = React.useState("");
     const [completionNotes, setCompletionNotes] = React.useState("");

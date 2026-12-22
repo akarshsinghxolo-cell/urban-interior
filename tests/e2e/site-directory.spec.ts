@@ -52,7 +52,7 @@ test("site cards search, sort and filter, then open the selected site's complete
   await expect(editor).toBeVisible();
   await expect(editor.getByRole("textbox", { name: "Customer name" })).toHaveValue(new RegExp(`^${customerName}$`, "i"));
   await editor.getByRole("button", { name: "Cancel", exact: true }).click();
-  await panel.getByRole("button", { name: "Areas & Scope", exact: true }).click();
+  await panel.getByRole("button", { name: "Scope & measurements", exact: true }).click();
   await expect(panel.getByText("Alpha living room", { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Commercial", exact: true }).click();
   await expect(panel.getByRole("button", { name: "New quotation", exact: true })).toBeVisible();
@@ -65,7 +65,7 @@ test("site cards search, sort and filter, then open the selected site's complete
   await directory.getByRole("textbox", { name: "Search sites" }).fill(customerName);
   await beta.click();
   await expect(panel.getByRole("heading", { name: "Beta layout site", exact: true }).first()).toBeVisible();
-  await panel.getByRole("button", { name: "Areas & Scope", exact: true }).click();
+  await panel.getByRole("button", { name: "Scope & measurements", exact: true }).click();
   await expect(panel.getByText("Alpha living room", { exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

@@ -15,7 +15,7 @@ Use the normal application flows for operational changes. Database recovery, can
 3. Install dependencies with `npm ci`.
 4. Start the app with `npm run dev` and open `http://localhost:3000`.
 
-The local QA environment can use `npm run qa:mock` with `npm run dev:qa` when Bun is available.
+The local QA environment uses `npm run qa:mock` with `npm run dev:qa`; both run from the standard Node.js install above.
 
 ## Verification
 

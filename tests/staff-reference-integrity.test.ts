@@ -1,6 +1,5 @@
-import { expectTokens } from "./helpers/source-contract";
 import { describe, expect, test } from "vitest";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { staffNameForId } from "@/lib/rdash/staff-directory";
 import { buildSeedDatabase } from "@/lib/rdash/seed";
@@ -10,17 +9,12 @@ const RUNTIME_ROOTS = ["src", "scripts", "supabase/functions"];
 const TEXT_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".sql"]);
 async function runtimeFiles(root: string): Promise<string[]> {
   try {
-    if (!(await stat(root)).isDirectory()) return [];
+    return (await readdir(root, { recursive: true, encoding: "utf8" }))
+      .filter((path) => TEXT_EXTENSIONS.has(path.slice(path.lastIndexOf("."))))
+      .map((path) => join(root, path));
   } catch {
     return [];
   }
-  const files: string[] = [];
-  for (const entry of await readdir(root, { withFileTypes: true })) {
-    const path = join(root, entry.name);
-    if (entry.isDirectory()) files.push(...await runtimeFiles(path));
-    else if (entry.isFile() && TEXT_EXTENSIONS.has(entry.name.slice(entry.name.lastIndexOf(".")))) files.push(path);
-  }
-  return files;
 }
 
 describe("canonical Staff references", () => {
@@ -105,8 +99,9 @@ describe("canonical Staff references", () => {
   test("has no legacy Staff profile runtime dependency", async () => {
     const matches: string[] = [];
     for (const root of RUNTIME_ROOTS) {
-      for (const file of await runtimeFiles(root)) {
-        const source = await readFile(file, "utf8");
+      const files = await runtimeFiles(root);
+      const sources = await Promise.all(files.map(async (file) => ({ file, source: await readFile(file, "utf8") })));
+      for (const { file, source } of sources) {
         const legacyRelationName = ["Staff", "Profile"].join("");
         if (source.includes(legacyRelationName)) matches.push(file);
       }

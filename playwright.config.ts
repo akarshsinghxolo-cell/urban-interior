@@ -60,7 +60,7 @@ export default defineConfig({
   webServer: [
     {
       name: "qa-mock-supabase",
-      command: "bun run scripts/qa-mock-supabase.ts",
+      command: "npm run qa:mock",
       port: MOCK_SUPABASE_PORT,
       reuseExistingServer: true,
       timeout: 30_000,

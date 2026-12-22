@@ -1,46 +1,21 @@
-import makeWASocket, {
-  BufferJSON,
-  DisconnectReason,
-  fetchLatestBaileysVersion,
-  initAuthCreds,
-  proto,
-  type AuthenticationState,
-} from "@whiskeysockets/baileys";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { COLLECTION_TO_TABLE } from "@/lib/rdash/shared-domain-storage";
 import { indianWhatsAppDialDigits, sanitizeIndianMobile } from "@/lib/rdash/phone-validation";
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
-export type WhatsAppConnectionStatus =
-  | "disconnected"
-  | "pairing"
-  | "connecting"
-  | "connected"
-  | "degraded"
-  | "logged_out"
-  | "error";
+export type WhatsAppConnectionStatus = "disconnected" | "connected" | "degraded" | "error";
 
 export interface WhatsAppAccountSnapshot {
   workspaceId: string;
   status: WhatsAppConnectionStatus;
   paired: boolean;
+  provider: "cloud_api";
   phoneNumber?: string;
-  jid?: string;
   displayName?: string;
-  pairingRequestedAt?: string;
   connectedAt?: string;
   lastActivityAt?: string;
   lastError?: string;
-}
-
-export function whatsappDisconnectCode(update: any): number | undefined {
-  const code = update?.lastDisconnect?.error?.output?.statusCode;
-  return typeof code === "number" ? code : undefined;
-}
-
-export function shouldReconnectWhatsApp(update: any): boolean {
-  if (update?.connection !== "close") return false;
-  return whatsappDisconnectCode(update) !== DisconnectReason.loggedOut;
 }
 
 export interface WhatsAppJournalMessage {
@@ -60,15 +35,12 @@ export interface WhatsAppJournalMessage {
   createdAt: string;
 }
 
-const logger: any = {
-  level: "silent",
-  child: () => logger,
-  trace: () => undefined,
-  debug: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  error: () => undefined,
-  fatal: () => undefined,
+type CloudConfig = {
+  accessToken: string;
+  phoneNumberId: string;
+  verifyToken: string;
+  appSecret: string;
+  apiVersion: string;
 };
 
 function adminClient(): any {
@@ -84,17 +56,28 @@ export function isWhatsAppQaMode(): boolean {
   return url.includes("127.0.0.1:3210") || url.includes("localhost:3210");
 }
 
-function encodeAuthPayload(value: unknown): unknown {
-  return JSON.parse(JSON.stringify(value, BufferJSON.replacer));
+function cloudConfig(): CloudConfig {
+  const config = {
+    accessToken: process.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim() || "",
+    phoneNumberId: process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID?.trim() || "",
+    verifyToken: process.env.WHATSAPP_CLOUD_VERIFY_TOKEN?.trim() || "",
+    appSecret: process.env.WHATSAPP_CLOUD_APP_SECRET?.trim() || "",
+    apiVersion: process.env.WHATSAPP_CLOUD_API_VERSION?.trim() || "v27.0",
+  };
+  if (!config.accessToken || !config.phoneNumberId || !config.verifyToken || !config.appSecret) {
+    throw new Error("WhatsApp Cloud API is not configured. Add the four WHATSAPP_CLOUD_* secrets in the deployment settings.");
+  }
+  if (!/^v\d+\.\d+$/.test(config.apiVersion)) throw new Error("WHATSAPP_CLOUD_API_VERSION must look like v27.0.");
+  return config;
 }
 
-function decodeAuthPayload<T>(value: unknown): T {
-  return JSON.parse(JSON.stringify(value), BufferJSON.reviver) as T;
-}
-
-function remotePhone(remoteJid: string): string {
-  const local = remoteJid.split("@")[0]?.split(":")[0] || "";
-  return sanitizeIndianMobile(local);
+export function isWhatsAppCloudConfigured(): boolean {
+  try {
+    cloudConfig();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function ensureAccountRow(workspaceId = whatsappWorkspaceId()): Promise<void> {
@@ -105,94 +88,7 @@ async function ensureAccountRow(workspaceId = whatsappWorkspaceId()): Promise<vo
   if (error) throw new Error(`Could not initialize WhatsApp account state: ${error.message}`);
 }
 
-async function readAuthValue<T>(workspaceId: string, authKey: string): Promise<T | null> {
-  const { data, error } = await adminClient()
-    .from("uc_whatsapp_auth_state")
-    .select("payload")
-    .eq("workspace_id", workspaceId)
-    .eq("auth_key", authKey)
-    .maybeSingle();
-  if (error) throw new Error(`Could not read WhatsApp auth state: ${error.message}`);
-  return data?.payload == null ? null : decodeAuthPayload<T>(data.payload);
-}
-
-async function writeAuthValue(workspaceId: string, authKey: string, value: unknown): Promise<void> {
-  const { error } = await adminClient()
-    .from("uc_whatsapp_auth_state")
-    .upsert({
-      workspace_id: workspaceId,
-      auth_key: authKey,
-      payload: encodeAuthPayload(value),
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "workspace_id,auth_key" });
-  if (error) throw new Error(`Could not save WhatsApp auth state: ${error.message}`);
-}
-
-async function deleteAuthValue(workspaceId: string, authKey: string): Promise<void> {
-  const { error } = await adminClient()
-    .from("uc_whatsapp_auth_state")
-    .delete()
-    .eq("workspace_id", workspaceId)
-    .eq("auth_key", authKey);
-  if (error) throw new Error(`Could not remove WhatsApp auth state: ${error.message}`);
-}
-
-export async function clearWhatsAppAuthState(workspaceId = whatsappWorkspaceId()): Promise<void> {
-  if (isWhatsAppQaMode()) return;
-  const { error } = await adminClient()
-    .from("uc_whatsapp_auth_state")
-    .delete()
-    .eq("workspace_id", workspaceId);
-  if (error) throw new Error(`Could not clear WhatsApp auth state: ${error.message}`);
-}
-
-export async function loadSupabaseWhatsAppAuthState(workspaceId = whatsappWorkspaceId()): Promise<{
-  state: AuthenticationState;
-  saveCreds: () => Promise<void>;
-}> {
-  await ensureAccountRow(workspaceId);
-  const creds = (await readAuthValue<any>(workspaceId, "creds")) || initAuthCreds();
-
-  const state: AuthenticationState = {
-    creds,
-    keys: {
-      get: async (type: any, ids: string[]) => {
-        const values: Record<string, any> = {};
-        await Promise.all(ids.map(async (id) => {
-          let value = await readAuthValue<any>(workspaceId, `${type}:${id}`);
-          if (type === "app-state-sync-key" && value) {
-            value = proto.Message.AppStateSyncKeyData.fromObject(value);
-          }
-          values[id] = value;
-        }));
-        return values;
-      },
-      set: async (data: any) => {
-        const writes: Promise<void>[] = [];
-        for (const category of Object.keys(data || {})) {
-          for (const id of Object.keys(data[category] || {})) {
-            const value = data[category][id];
-            const key = `${category}:${id}`;
-            writes.push(value == null
-              ? deleteAuthValue(workspaceId, key)
-              : writeAuthValue(workspaceId, key, value));
-          }
-        }
-        await Promise.all(writes);
-      },
-    },
-  };
-
-  return {
-    state,
-    saveCreds: async () => writeAuthValue(workspaceId, "creds", creds),
-  };
-}
-
-async function patchAccount(
-  patch: Record<string, unknown>,
-  workspaceId = whatsappWorkspaceId(),
-): Promise<void> {
+async function patchAccount(patch: Record<string, unknown>, workspaceId = whatsappWorkspaceId()): Promise<void> {
   if (isWhatsAppQaMode()) return;
   await ensureAccountRow(workspaceId);
   const { error } = await adminClient()
@@ -202,37 +98,32 @@ async function patchAccount(
   if (error) throw new Error(`Could not update WhatsApp connection state: ${error.message}`);
 }
 
-async function pairedFromStoredCreds(workspaceId: string): Promise<boolean> {
-  if (isWhatsAppQaMode()) return false;
-  const creds = await readAuthValue<any>(workspaceId, "creds");
-  return Boolean(creds?.registered);
-}
-
 export async function getWhatsAppAccountSnapshot(
   workspaceId = whatsappWorkspaceId(),
 ): Promise<WhatsAppAccountSnapshot> {
   if (isWhatsAppQaMode()) {
-    return { workspaceId, status: "disconnected", paired: false };
+    return { workspaceId, status: "disconnected", paired: false, provider: "cloud_api" };
   }
   await ensureAccountRow(workspaceId);
   const { data, error } = await adminClient()
     .from("uc_whatsapp_accounts")
-    .select("workspace_id,status,phone_number,jid,display_name,pairing_requested_at,connected_at,last_activity_at,last_error")
+    .select("status,phone_number,display_name,connected_at,last_activity_at,last_error")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   if (error) throw new Error(`Could not read WhatsApp connection state: ${error.message}`);
-  const paired = await pairedFromStoredCreds(workspaceId);
+
+  const configured = isWhatsAppCloudConfigured();
+  const failed = data?.status === "error" || data?.status === "degraded";
   return {
     workspaceId,
-    status: (data?.status || "disconnected") as WhatsAppConnectionStatus,
-    paired,
-    phoneNumber: data?.phone_number || undefined,
-    jid: data?.jid || undefined,
-    displayName: data?.display_name || undefined,
-    pairingRequestedAt: data?.pairing_requested_at || undefined,
+    provider: "cloud_api",
+    paired: configured,
+    status: configured ? (failed ? "degraded" : "connected") : "disconnected",
+    phoneNumber: process.env.WHATSAPP_CLOUD_DISPLAY_PHONE?.trim() || data?.phone_number || undefined,
+    displayName: process.env.WHATSAPP_CLOUD_DISPLAY_NAME?.trim() || data?.display_name || undefined,
     connectedAt: data?.connected_at || undefined,
     lastActivityAt: data?.last_activity_at || undefined,
-    lastError: data?.last_error || undefined,
+    lastError: configured ? data?.last_error || undefined : "WhatsApp Cloud API secrets are not configured.",
   };
 }
 
@@ -248,243 +139,98 @@ async function customerForId(customerId: string, workspaceId: string): Promise<a
   return data;
 }
 
-async function customerIdForRemoteJid(remoteJid: string, workspaceId: string): Promise<string | undefined> {
-  const phone = remotePhone(remoteJid);
-  if (!phone) return undefined;
+async function customerIdForPhone(phone: string, workspaceId: string): Promise<string | undefined> {
+  const canonicalPhone = sanitizeIndianMobile(phone);
+  if (!canonicalPhone) return undefined;
   const { data, error } = await adminClient()
     .from("entity_customers")
     .select("id,data")
     .eq("workspace_id", workspaceId)
     .limit(1000);
   if (error) return undefined;
-  const match = (data || []).find((row: any) => {
+  return (data || []).find((row: any) => {
     const customer = row.data || {};
     return [customer.whatsapp, customer.phone, customer.alternate_phone]
       .filter(Boolean)
-      .some((value: string) => sanitizeIndianMobile(value) === phone);
+      .some((value: string) => sanitizeIndianMobile(value) === canonicalPhone);
+  })?.id;
+}
+
+function cloudMessageBody(message: any): { body?: string; messageType: string } {
+  const type = typeof message?.type === "string" ? message.type : "unknown";
+  if (type === "text") return { body: message.text?.body, messageType: "text" };
+  if (type === "image") return { body: message.image?.caption || "[Image]", messageType: "image" };
+  if (type === "video") return { body: message.video?.caption || "[Video]", messageType: "video" };
+  if (type === "document") return { body: message.document?.caption || message.document?.filename || "[Document]", messageType: "document" };
+  if (type === "audio") return { body: "[Voice/audio message]", messageType: "audio" };
+  if (type === "sticker") return { body: "[Sticker]", messageType: "sticker" };
+  if (type === "location") return { body: "[Location]", messageType: "location" };
+  return { body: "[WhatsApp message]", messageType: type };
+}
+
+async function journalInboundMessage(message: any, workspaceId: string): Promise<void> {
+  const providerMessageId = typeof message?.id === "string" ? message.id : "";
+  const from = typeof message?.from === "string" ? message.from : "";
+  if (!providerMessageId || !from) return;
+  const extracted = cloudMessageBody(message);
+  const receivedAt = new Date(Number(message.timestamp || 0) * 1000 || Date.now()).toISOString();
+  const { error } = await adminClient().from("uc_whatsapp_messages").insert({
+    workspace_id: workspaceId,
+    provider_message_id: providerMessageId,
+    direction: "inbound",
+    remote_jid: from,
+    customer_id: await customerIdForPhone(from, workspaceId) || null,
+    body: extracted.body || null,
+    message_type: extracted.messageType,
+    status: "received",
+    received_at: receivedAt,
+    metadata: { transport: "cloud_api" },
+    updated_at: new Date().toISOString(),
   });
-  return match?.id;
+  if (error && error.code !== "23505") throw new Error(`Could not journal inbound WhatsApp message: ${error.message}`);
 }
 
-function messageBody(message: any): { body?: string; messageType: string } {
-  if (!message) return { messageType: "unknown" };
-  if (message.conversation) return { body: message.conversation, messageType: "text" };
-  if (message.extendedTextMessage?.text) return { body: message.extendedTextMessage.text, messageType: "text" };
-  if (message.imageMessage) return { body: message.imageMessage.caption || "[Image]", messageType: "image" };
-  if (message.videoMessage) return { body: message.videoMessage.caption || "[Video]", messageType: "video" };
-  if (message.documentMessage) return {
-    body: message.documentMessage.caption || message.documentMessage.fileName || "[Document]",
-    messageType: "document",
-  };
-  if (message.audioMessage) return { body: "[Voice/audio message]", messageType: "audio" };
-  if (message.stickerMessage) return { body: "[Sticker]", messageType: "sticker" };
-  if (message.locationMessage) return { body: "[Location]", messageType: "location" };
-  return { body: "[WhatsApp message]", messageType: "unknown" };
-}
-
-async function resolveInboundPhoneJid(sock: any, remoteJid: string): Promise<string> {
-  if (!remoteJid.endsWith("@lid")) return remoteJid;
-  try {
-    return (await sock.signalRepository?.lidMapping?.getPNForLID(remoteJid)) || remoteJid;
-  } catch {
-    return remoteJid;
-  }
-}
-
-async function journalInboundMessage(msg: any, workspaceId: string, sock: any): Promise<void> {
-  const remoteJid = msg?.key?.remoteJid;
-  if (!remoteJid || msg?.key?.fromMe) return;
-  const providerMessageId = msg?.key?.id || undefined;
-  if (providerMessageId) {
-    const { data: existing } = await adminClient()
-      .from("uc_whatsapp_messages")
-      .select("id")
-      .eq("workspace_id", workspaceId)
-      .eq("direction", "inbound")
-      .eq("provider_message_id", providerMessageId)
-      .maybeSingle();
-    if (existing) return;
-  }
-  const extracted = messageBody(msg?.message);
-  const phoneJid = await resolveInboundPhoneJid(sock, remoteJid);
-  const customerId = await customerIdForRemoteJid(phoneJid, workspaceId);
-  const receivedAt = new Date(
-    Number(msg?.messageTimestamp || 0) > 0
-      ? Number(msg.messageTimestamp) * 1000
-      : Date.now(),
-  ).toISOString();
-  const { error } = await adminClient()
+async function applyDeliveryStatus(status: any, workspaceId: string): Promise<void> {
+  const providerMessageId = typeof status?.id === "string" ? status.id : "";
+  const nextStatus = ["sent", "delivered", "read", "failed"].includes(status?.status) ? status.status : null;
+  if (!providerMessageId || !nextStatus) return;
+  const errorMessage = nextStatus === "failed"
+    ? status.errors?.map((entry: any) => entry?.title || entry?.message).filter(Boolean).join("; ") || "WhatsApp delivery failed."
+    : null;
+  await adminClient()
     .from("uc_whatsapp_messages")
-    .insert({
-      workspace_id: workspaceId,
-      provider_message_id: providerMessageId,
-      direction: "inbound",
-      remote_jid: remoteJid,
-      customer_id: customerId || null,
-      body: extracted.body || null,
-      message_type: extracted.messageType,
-      status: "received",
-      received_at: receivedAt,
-      metadata: {
-        pushName: msg?.pushName || null,
-        phoneJid: phoneJid !== remoteJid ? phoneJid : null,
-      },
-      updated_at: new Date().toISOString(),
-    });
-  if (error) throw new Error(`Could not journal inbound WhatsApp message: ${error.message}`);
+    .update({ status: nextStatus, error_message: errorMessage, updated_at: new Date().toISOString() })
+    .eq("workspace_id", workspaceId)
+    .eq("direction", "outbound")
+    .eq("provider_message_id", providerMessageId);
 }
 
-export async function createUrbanCastleWhatsAppSocket(
-  workspaceId = whatsappWorkspaceId(),
-  onConnectionUpdate?: (update: any) => void | Promise<void>,
-) {
-  if (isWhatsAppQaMode()) {
-    throw new Error("WhatsApp transport is disabled against the local QA Supabase mock.");
-  }
-  const { state, saveCreds } = await loadSupabaseWhatsAppAuthState(workspaceId);
-  const { version } = await fetchLatestBaileysVersion();
-  await patchAccount({ status: state.creds.registered ? "connecting" : "pairing", last_error: null }, workspaceId);
-
-  const sock = makeWASocket({
-    version,
-    logger,
-    auth: state,
-    printQRInTerminal: false,
-    markOnlineOnConnect: false,
-    syncFullHistory: false,
-    generateHighQualityLinkPreview: false,
-  } as any);
-
-  sock.ev.on("creds.update", async (update: any) => {
-    try {
-      // Baileys may emit partial credential updates. Merge them into the
-      // persisted auth object before writing to Supabase so fields such as
-      // `registered` survive the QR-link restart boundary.
-      Object.assign(state.creds as any, update || {});
-      await saveCreds();
-    } catch (error) {
-      await patchAccount({
-        status: "error",
-        last_error: error instanceof Error ? error.message : "Credential save failed",
-      }, workspaceId).catch(() => undefined);
-    }
-  });
-
-  sock.ev.on("connection.update", async (update: any) => {
-    try {
-      if (update.connection === "open") {
-        // A socket that reached "open" has completed WhatsApp device
-        // registration. Persist this synchronously before returning success to
-        // the browser; otherwise a serverless function can finish while an
-        // asynchronous creds.update write is still pending.
-        state.creds.registered = true;
-        await saveCreds();
-
-        const now = new Date().toISOString();
-        await patchAccount({
-          status: "connected",
-          jid: sock.user?.id || null,
-          display_name: sock.user?.name || null,
-          connected_at: now,
-          last_activity_at: now,
-          last_error: null,
-        }, workspaceId);
-      } else if (update.connection === "close") {
-        const statusCode = whatsappDisconnectCode(update);
-        if (statusCode === DisconnectReason.loggedOut) {
-          await clearWhatsAppAuthState(workspaceId);
-          await patchAccount({
-            status: "logged_out",
-            jid: null,
-            display_name: null,
-            last_error: "WhatsApp logged this linked device out.",
-          }, workspaceId);
-        } else if (statusCode === DisconnectReason.restartRequired) {
-          // WhatsApp deliberately closes the first socket after a successful QR scan.
-          // Baileys expects the app to recreate the socket with the newly saved creds.
-          // This is a normal part of linking, not a user-facing error.
-          await patchAccount({
-            status: "connecting",
-            last_error: null,
-          }, workspaceId);
-        } else {
-          await patchAccount({
-            status: "degraded",
-            last_error: update.lastDisconnect?.error?.message || "WhatsApp socket closed; reconnecting is required.",
-          }, workspaceId);
-        }
-      }
-      if (onConnectionUpdate) {
-        await onConnectionUpdate(update);
-      }
-    } catch {
-      // Provider callbacks must never crash the socket event loop.
-    }
-  });
-
-  sock.ev.on("messages.upsert", async (upsert: any) => {
-    if (upsert?.type !== "notify") return;
-    for (const msg of upsert.messages || []) {
-      try {
-        await journalInboundMessage(msg, workspaceId, sock);
-        await patchAccount({ last_activity_at: new Date().toISOString() }, workspaceId);
-      } catch {
-        // A malformed inbound message should not kill the connection.
-      }
-    }
-  });
-
-  return { sock, state };
+function safeEqual(left: string, right: string): boolean {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function waitForSocketOpen(sock: any, timeoutMs = 20_000): Promise<void> {
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      reject(new Error("WhatsApp did not connect in time. Check the linked-device status and try again."));
-    }, timeoutMs);
-    sock.ev.on("connection.update", (update: any) => {
-      if (settled) return;
-      if (update.connection === "open") {
-        settled = true;
-        clearTimeout(timer);
-        resolve();
-      } else if (update.connection === "close") {
-        settled = true;
-        clearTimeout(timer);
-        reject(new Error(update.lastDisconnect?.error?.message || "WhatsApp connection closed before it was ready."));
-      }
-    });
-  });
+export function verifyWhatsAppWebhookToken(token: string): boolean {
+  return safeEqual(token, cloudConfig().verifyToken);
 }
 
-export async function startWhatsAppQrPairing(
-  onConnectionUpdate?: (update: any) => void | Promise<void>,
-) {
-  if (isWhatsAppQaMode()) throw new Error("WhatsApp pairing is disabled in local QA mode.");
+export function verifyWhatsAppWebhookSignature(rawBody: string, signature: string | null): boolean {
+  if (!signature?.startsWith("sha256=")) return false;
+  const expected = `sha256=${createHmac("sha256", cloudConfig().appSecret).update(rawBody).digest("hex")}`;
+  return safeEqual(signature, expected);
+}
+
+export async function ingestWhatsAppWebhook(payload: any): Promise<void> {
   const workspaceId = whatsappWorkspaceId();
-  await ensureAccountRow(workspaceId);
-  const snapshot = await getWhatsAppAccountSnapshot(workspaceId);
-  if (snapshot.paired) {
-    throw new Error("Urban Castle already has a paired WhatsApp account. Disconnect it before pairing another device.");
+  for (const entry of payload?.entry || []) {
+    for (const change of entry?.changes || []) {
+      if (change?.field !== "messages") continue;
+      for (const message of change.value?.messages || []) await journalInboundMessage(message, workspaceId);
+      for (const status of change.value?.statuses || []) await applyDeliveryStatus(status, workspaceId);
+    }
   }
-
-  // A new QR pairing attempt should start from a clean, unregistered auth state.
-  // Never persist or log the QR token itself; only the resulting Baileys credentials
-  // are stored after WhatsApp confirms the device link.
-  await clearWhatsAppAuthState(workspaceId);
-  const now = new Date().toISOString();
-  await patchAccount({
-    status: "pairing",
-    phone_number: null,
-    pairing_requested_at: now,
-    last_error: null,
-  }, workspaceId);
-
-  const { sock } = await createUrbanCastleWhatsAppSocket(workspaceId, onConnectionUpdate);
-  return { sock, expiresInSeconds: 240 };
+  await patchAccount({ status: "connected", last_activity_at: new Date().toISOString(), last_error: null }, workspaceId);
 }
 
 async function loadSendableAttachments(sourceAttachmentIds: string[] | undefined, workspaceId: string) {
@@ -498,12 +244,9 @@ async function loadSendableAttachments(sourceAttachmentIds: string[] | undefined
     .eq("collection", "entityFileAttachments")
     .in("id", ids);
   if (attachmentError) throw new Error(`Could not load WhatsApp attachments: ${attachmentError.message}`);
+  if ((attachmentRows || []).length !== ids.length) throw new Error("One or more communication attachments no longer exist.");
 
-  const attachments = attachmentRows || [];
-  if (attachments.length !== ids.length) {
-    throw new Error("One or more communication attachments no longer exist.");
-  }
-  const assetIds = [...new Set(attachments.map((row: any) => row.data?.file_asset_id).filter(Boolean))];
+  const assetIds = [...new Set((attachmentRows || []).map((row: any) => row.data?.file_asset_id).filter(Boolean))];
   const { data: assetRows, error: assetError } = await adminClient()
     .from("entity_master_fileAssets")
     .select("id,data")
@@ -512,15 +255,11 @@ async function loadSendableAttachments(sourceAttachmentIds: string[] | undefined
   if (assetError) throw new Error(`Could not load WhatsApp file assets: ${assetError.message}`);
 
   const assetsById = new Map((assetRows || []).map((row: any) => [row.id, row.data || {}]));
-  return attachments.map((row: any) => {
+  return (attachmentRows || []).map((row: any) => {
     const attachment = row.data || {};
     const asset: any = assetsById.get(attachment.file_asset_id);
-    if (!asset || asset.sync_status !== "uploaded") {
-      throw new Error("WhatsApp attachments must finish uploading to Google Drive before sending.");
-    }
-    if (!asset.google_file_id) {
-      throw new Error(`WhatsApp cannot send “${asset.file_name || "attachment"}” because it has no Google Drive file ID.`);
-    }
+    if (!asset || asset.sync_status !== "uploaded") throw new Error("WhatsApp attachments must finish uploading to Google Drive before sending.");
+    if (!asset.google_file_id) throw new Error(`WhatsApp cannot send “${asset.file_name || "attachment"}” because it has no Google Drive file ID.`);
     return {
       url: `https://drive.google.com/uc?export=download&id=${encodeURIComponent(asset.google_file_id)}`,
       mimeType: asset.mime_type || "application/octet-stream",
@@ -540,30 +279,21 @@ async function reserveOutboundSend(input: {
   sourceAttachmentIds?: string[];
 }) {
   const now = new Date().toISOString();
-  const { error } = await adminClient()
-    .from("uc_whatsapp_messages")
-    .insert({
-      workspace_id: input.workspaceId,
-      direction: "outbound",
-      remote_jid: input.remoteJid,
-      customer_id: input.customerId,
-      comm_send_id: input.commSendId,
-      subject: input.subject || null,
-      body: input.body || null,
-      message_type: "text",
-      status: "sending",
-      metadata: {
-        sourceAttachmentIds: input.sourceAttachmentIds || [],
-        attachmentProviderMessageIds: [],
-        transport: "baileys",
-      },
-      updated_at: now,
-    });
-
+  const { error } = await adminClient().from("uc_whatsapp_messages").insert({
+    workspace_id: input.workspaceId,
+    direction: "outbound",
+    remote_jid: input.remoteJid,
+    customer_id: input.customerId,
+    comm_send_id: input.commSendId,
+    subject: input.subject || null,
+    body: input.body || null,
+    message_type: "text",
+    status: "sending",
+    metadata: { sourceAttachmentIds: input.sourceAttachmentIds || [], attachmentProviderMessageIds: [], transport: "cloud_api" },
+    updated_at: now,
+  });
   if (!error) return null;
-  if (error.code !== "23505") {
-    throw new Error(`Could not reserve the WhatsApp send: ${error.message}`);
-  }
+  if (error.code !== "23505") throw new Error(`Could not reserve the WhatsApp send: ${error.message}`);
 
   const { data: existing, error: existingError } = await adminClient()
     .from("uc_whatsapp_messages")
@@ -572,15 +302,11 @@ async function reserveOutboundSend(input: {
     .eq("direction", "outbound")
     .eq("comm_send_id", input.commSendId)
     .maybeSingle();
-  if (existingError || !existing) {
-    throw new Error("This WhatsApp send is already reserved and cannot be sent again.");
-  }
+  if (existingError || !existing) throw new Error("This WhatsApp send is already reserved and cannot be sent again.");
   if (["sent", "delivered", "read"].includes(existing.status)) {
     return {
       providerMessageId: existing.provider_message_id || undefined,
-      attachmentProviderMessageIds: Array.isArray(existing.metadata?.attachmentProviderMessageIds)
-        ? existing.metadata.attachmentProviderMessageIds
-        : [],
+      attachmentProviderMessageIds: Array.isArray(existing.metadata?.attachmentProviderMessageIds) ? existing.metadata.attachmentProviderMessageIds : [],
       remoteJid: existing.remote_jid,
       sentAt: existing.sent_at,
       idempotent: true,
@@ -590,17 +316,31 @@ async function reserveOutboundSend(input: {
 }
 
 async function markOutboundSendFailed(workspaceId: string, commSendId: string, error: unknown): Promise<void> {
-  const message = error instanceof Error ? error.message : "WhatsApp delivery failed.";
   await adminClient()
     .from("uc_whatsapp_messages")
     .update({
       status: "failed",
-      error_message: message,
+      error_message: error instanceof Error ? error.message : "WhatsApp delivery failed.",
       updated_at: new Date().toISOString(),
     })
     .eq("workspace_id", workspaceId)
     .eq("direction", "outbound")
     .eq("comm_send_id", commSendId);
+}
+
+async function sendCloudMessage(to: string, message: Record<string, unknown>): Promise<string> {
+  const config = cloudConfig();
+  const response = await fetch(`https://graph.facebook.com/${config.apiVersion}/${encodeURIComponent(config.phoneNumberId)}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${config.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, ...message }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const payload = await response.json().catch(() => ({})) as any;
+  if (!response.ok) throw new Error(payload?.error?.message || `WhatsApp Cloud API returned ${response.status}.`);
+  const id = payload?.messages?.[0]?.id;
+  if (typeof id !== "string" || !id) throw new Error("WhatsApp Cloud API did not return a message ID.");
+  return id;
 }
 
 export async function sendWhatsAppMessage(input: {
@@ -611,81 +351,48 @@ export async function sendWhatsAppMessage(input: {
   commSendId: string;
 }) {
   if (isWhatsAppQaMode()) throw new Error("WhatsApp sending is disabled in local QA mode.");
+  cloudConfig();
   const workspaceId = whatsappWorkspaceId();
-  const customerRow = await customerForId(input.customerId, workspaceId);
-  const customer = customerRow.data || {};
+  const customer = (await customerForId(input.customerId, workspaceId)).data || {};
   const recipient = customer.whatsapp || customer.phone;
   if (!recipient) throw new Error("This customer has no WhatsApp or phone number.");
   const dialDigits = indianWhatsAppDialDigits(recipient);
-  const remoteJid = `${dialDigits}@s.whatsapp.net`;
   const attachments = await loadSendableAttachments(input.sourceAttachmentIds, workspaceId);
-
-  const { sock, state } = await createUrbanCastleWhatsAppSocket(workspaceId);
-  if (!state.creds.registered) {
-    throw new Error("WhatsApp is not paired. Ask the Owner to connect Urban Castle to WhatsApp first.");
-  }
-  await waitForSocketOpen(sock);
 
   const existingSend = await reserveOutboundSend({
     workspaceId,
     commSendId: input.commSendId,
     customerId: input.customerId,
-    remoteJid,
+    remoteJid: dialDigits,
     subject: input.subject,
     body: input.body,
     sourceAttachmentIds: input.sourceAttachmentIds,
   });
   if (existingSend) return existingSend;
 
-  const parts = [input.subject?.trim(), input.body?.trim()].filter(Boolean);
-  const text = parts.join("\n\n") || "Urban Castle";
   try {
-    const sent = await sock.sendMessage(remoteJid, { text });
-    const providerMessageId = sent?.key?.id || undefined;
+    const text = [input.subject?.trim(), input.body?.trim()].filter(Boolean).join("\n\n") || "Urban Castle";
+    const providerMessageId = await sendCloudMessage(dialDigits, { type: "text", text: { body: text, preview_url: false } });
     const attachmentProviderMessageIds: string[] = [];
-
     for (const attachment of attachments) {
-      let result: any;
-      if (attachment.mimeType.startsWith("image/")) {
-        result = await sock.sendMessage(remoteJid, {
-          image: { url: attachment.url },
-          mimetype: attachment.mimeType,
-          caption: attachment.caption || attachment.fileName,
-        } as any);
-      } else if (attachment.mimeType.startsWith("video/")) {
-        result = await sock.sendMessage(remoteJid, {
-          video: { url: attachment.url },
-          mimetype: attachment.mimeType,
-          caption: attachment.caption || attachment.fileName,
-        } as any);
-      } else if (attachment.mimeType.startsWith("audio/")) {
-        result = await sock.sendMessage(remoteJid, {
-          audio: { url: attachment.url },
-          mimetype: attachment.mimeType,
-        } as any);
-      } else {
-        result = await sock.sendMessage(remoteJid, {
-          document: { url: attachment.url },
-          mimetype: attachment.mimeType,
-          fileName: attachment.fileName,
-          caption: attachment.caption,
-        } as any);
-      }
-      if (result?.key?.id) attachmentProviderMessageIds.push(result.key.id);
+      const type = attachment.mimeType.startsWith("image/") ? "image"
+        : attachment.mimeType.startsWith("video/") ? "video"
+          : attachment.mimeType.startsWith("audio/") ? "audio"
+            : "document";
+      const media: Record<string, string> = { link: attachment.url };
+      if (type !== "audio") media.caption = attachment.caption || attachment.fileName;
+      if (type === "document") media.filename = attachment.fileName;
+      attachmentProviderMessageIds.push(await sendCloudMessage(dialDigits, { type, [type]: media }));
     }
 
     const now = new Date().toISOString();
     const { error } = await adminClient()
       .from("uc_whatsapp_messages")
       .update({
-        provider_message_id: providerMessageId || null,
+        provider_message_id: providerMessageId,
         status: "sent",
         error_message: null,
-        metadata: {
-          sourceAttachmentIds: input.sourceAttachmentIds || [],
-          attachmentProviderMessageIds,
-          transport: "baileys",
-        },
+        metadata: { sourceAttachmentIds: input.sourceAttachmentIds || [], attachmentProviderMessageIds, transport: "cloud_api" },
         sent_at: now,
         updated_at: now,
       })
@@ -693,34 +400,17 @@ export async function sendWhatsAppMessage(input: {
       .eq("direction", "outbound")
       .eq("comm_send_id", input.commSendId);
     if (error) throw new Error(`WhatsApp sent, but Urban Castle could not finalize its journal: ${error.message}`);
-
-    await patchAccount({ status: "connected", last_activity_at: now, last_error: null }, workspaceId);
-    return { providerMessageId, attachmentProviderMessageIds, remoteJid, sentAt: now };
+    await patchAccount({ status: "connected", connected_at: now, last_activity_at: now, last_error: null }, workspaceId);
+    return { providerMessageId, attachmentProviderMessageIds, remoteJid: dialDigits, sentAt: now };
   } catch (error) {
     await markOutboundSendFailed(workspaceId, input.commSendId, error);
+    await patchAccount({ status: "degraded", last_error: error instanceof Error ? error.message : "WhatsApp delivery failed." }, workspaceId).catch(() => undefined);
     throw error;
   }
 }
 
 export async function disconnectWhatsApp(): Promise<void> {
-  if (isWhatsAppQaMode()) return;
-  const workspaceId = whatsappWorkspaceId();
-  const { sock, state } = await createUrbanCastleWhatsAppSocket(workspaceId);
-  if (state.creds.registered) {
-    await waitForSocketOpen(sock, 15_000);
-    await sock.logout();
-  }
-  await clearWhatsAppAuthState(workspaceId);
-  await patchAccount({
-    status: "disconnected",
-    phone_number: null,
-    jid: null,
-    display_name: null,
-    pairing_requested_at: null,
-    connected_at: null,
-    last_activity_at: new Date().toISOString(),
-    last_error: null,
-  }, workspaceId);
+  throw new Error("WhatsApp Cloud API is managed through deployment secrets. Remove those secrets to disconnect it.");
 }
 
 export async function listWhatsAppMessages(limit = 50): Promise<WhatsAppJournalMessage[]> {

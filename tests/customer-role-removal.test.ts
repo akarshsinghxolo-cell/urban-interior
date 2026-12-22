@@ -7,14 +7,9 @@ import { buildSeedDatabase } from "../src/lib/rdash/seed";
 import { applyCustomerWithSitesSave } from "../src/lib/rdash/customer-sites-save";
 
 async function sourceFiles(dir: string): Promise<string[]> {
-  const entries = await readdir(dir, { withFileTypes: true });
-  const files: string[] = [];
-  for (const entry of entries) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...await sourceFiles(path));
-    else if (/\.(ts|tsx)$/.test(entry.name)) files.push(path);
-  }
-  return files;
+  return (await readdir(dir, { recursive: true, encoding: "utf8" }))
+    .filter((path) => /\.(ts|tsx)$/.test(path))
+    .map((path) => join(dir, path));
 }
 
 const removedField = ["customer", "segments"].join("_");
@@ -32,8 +27,9 @@ const removedUiLabel = ["Customer", "roles"].join(" ");
 describe("Customer Roles removal", () => {
   test("active application source has no Customer Roles model, defaults, values, or UI", async () => {
     const banned = [removedField, removedType, ...removedConstants, ...removedValues, removedUiLabel];
-    for (const path of await sourceFiles("src")) {
-      const text = await readFile(path, "utf8");
+    const paths = await sourceFiles("src");
+    const sources = await Promise.all(paths.map(async (path) => ({ path, text: await readFile(path, "utf8") })));
+    for (const { path, text } of sources) {
       for (const token of banned) expect(text, `${path} still contains ${token}`).not.toContain(token);
     }
   });

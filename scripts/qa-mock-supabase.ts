@@ -1,9 +1,9 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 /**
- * QA mock Supabase stack — GoTrue + PostgREST + workspace RPCs in one Bun process.
+ * QA mock Supabase stack — GoTrue + PostgREST + workspace RPCs in one Node process.
  *
  * Purpose: durable local QA backend for urban-castle so browser QA never needs
- * cloud credentials. Start with `bun run qa:mock` (listens on 127.0.0.1:3210).
+ * cloud credentials. Start with `npm run qa:mock` (listens on 127.0.0.1:3210).
  *
  * The in-memory database IS the canonical seed: `buildSeedDatabase()` from
  * src/lib/rdash/seed.ts is flattened into PostgREST-style entity tables
@@ -38,6 +38,8 @@ import { buildSeedDatabase } from "../src/lib/rdash/seed";
 import { contractorRateProjection } from "../src/lib/rdash/contractor-profile";
 import { canonicalMasterRow } from "../src/lib/rdash/canonical-master-data";
 import { COLLECTION_TO_TABLE, isSharedCollection } from "../src/lib/rdash/shared-domain-storage";
+import { createHash } from "node:crypto";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 const PORT = Number(process.env.QA_MOCK_PORT || 3210);
 const HOST = "127.0.0.1";
@@ -50,7 +52,7 @@ type Row = Record<string, unknown>;
 const nowIso = () => new Date().toISOString();
 
 function deterministicUuid(seed: string): string {
-  const h = new Bun.CryptoHasher("md5").update(seed).digest("hex");
+  const h = createHash("md5").update(seed).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
 
@@ -75,6 +77,7 @@ function decodeJwtPayload(token: string): Row | null {
 /* --------------------------------------------------------------- database */
 
 const tables = new Map<string, Row[]>();
+const rateLimitAttempts = new Map<string, number[]>();
 
 const STATIC_AUX_TABLES = [
   "entity_workspace_revision",
@@ -1055,6 +1058,20 @@ function rpcGetWorkspaceHealthSummary(_args: Row): Response {
   );
 }
 
+function rpcConsumeAuthRateLimit(args: Row): Response {
+  const key = String(args.p_key_hash || "");
+  const maxAttempts = Math.max(1, Number(args.p_max_attempts) || 1);
+  const windowMs = Math.max(1, Number(args.p_window_seconds) || 1) * 1000;
+  const now = Date.now();
+  const attempts = (rateLimitAttempts.get(key) || []).filter((at) => at > now - windowMs);
+  if (attempts.length >= maxAttempts) {
+    return jsonResponse({ ok: false, retryAfterSec: Math.max(1, Math.ceil((attempts[0] + windowMs - now) / 1000)) }, 200);
+  }
+  attempts.push(now);
+  rateLimitAttempts.set(key, attempts);
+  return jsonResponse({ ok: true }, 200);
+}
+
 /* ------------------------------------------------------------- GoTrue routes */
 
 async function handleAuth(req: Request, url: URL): Promise<Response> {
@@ -1204,6 +1221,8 @@ async function handleRest(req: Request, url: URL): Promise<Response> {
         return rpcGetAuthUserByEmail(args);
       case "get_workspace_health_summary_v2":
         return rpcGetWorkspaceHealthSummary(args);
+      case "consume_auth_rate_limit":
+        return rpcConsumeAuthRateLimit(args);
       default:
         return postgrestError(404, "PGRST202", `Could not find the function public.${fn} in the schema cache`);
     }
@@ -1371,26 +1390,48 @@ async function handle(req: Request): Promise<Response> {
 
 seedDatabase();
 
-try {
-  const server = Bun.serve({
-    port: PORT,
-    hostname: HOST,
-    async fetch(req) {
-      try {
-        return await handle(req);
-      } catch (error) {
-        console.error("[qa-mock] handler error:", error);
-        return postgrestError(500, "500", error instanceof Error ? error.message : "Internal mock error");
-      }
-    },
+async function webRequest(req: IncomingMessage): Promise<Request> {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (Array.isArray(value)) value.forEach((item) => headers.append(name, item));
+    else if (value != null) headers.set(name, value);
+  }
+  const method = req.method || "GET";
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of req) chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+  const body = chunks.length ? Buffer.concat(chunks) : undefined;
+  return new Request(`http://${req.headers.host || `${HOST}:${PORT}`}${req.url || "/"}`, {
+    method,
+    headers,
+    body: method === "GET" || method === "HEAD" ? undefined : body,
   });
-  console.log(`qa-mock listening on http://${HOST}:${server.port}`);
+}
+
+async function writeResponse(response: Response, res: ServerResponse): Promise<void> {
+  res.statusCode = response.status;
+  response.headers.forEach((value, name) => res.setHeader(name, value));
+  res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    await writeResponse(await handle(await webRequest(req)), res);
+  } catch (error) {
+    console.error("[qa-mock] handler error:", error);
+    await writeResponse(postgrestError(500, "500", error instanceof Error ? error.message : "Internal mock error"), res);
+  }
+});
+
+server.on("error", (error) => {
+  console.error(`[qa-mock] could not bind ${HOST}:${PORT} — is another instance already running?`, error);
+  process.exit(1);
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`qa-mock listening on http://${HOST}:${PORT}`);
   console.log(
     `[qa-mock] seeded ${tables.size} tables / ${totalRowCount()} rows ` +
       `(${CANONICAL_ENTITY_TABLES.size} canonical seed tables, ${seedRowCount} seed rows)`,
   );
   console.log(`[qa-mock] QA identities (any password): ${[...emailToUserId.keys()].sort().join(", ")}`);
-} catch (error) {
-  console.error(`[qa-mock] could not bind ${HOST}:${PORT} — is another instance already running?`, error);
-  process.exit(1);
-}
+});

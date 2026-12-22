@@ -140,6 +140,14 @@ type RDashSupabaseSchema = {
         };
         Returns: number;
       };
+      consume_auth_rate_limit: {
+        Args: {
+          p_key_hash: string;
+          p_max_attempts: number;
+          p_window_seconds: number;
+        };
+        Returns: { ok: boolean; retryAfterSec?: number };
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

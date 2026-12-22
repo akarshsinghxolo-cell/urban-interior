@@ -1,44 +1,40 @@
+import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
 
 describe("Urban Castle WhatsApp integration", () => {
-  test("pins the reviewed Baileys release in both package manifests", async () => {
+  test("uses the stateless Cloud API without a process-owned socket dependency", async () => {
     const pkg = JSON.parse(await readFile("package.json", "utf8"));
     const lock = JSON.parse(await readFile("package-lock.json", "utf8"));
-    expect(pkg.dependencies?.["@whiskeysockets/baileys"]).toBe("7.0.0-rc14");
-    expect(pkg.dependencies?.qrcode).toBe("1.5.4");
-    expect(lock.packages?.[""]?.dependencies?.["@whiskeysockets/baileys"]).toBe("7.0.0-rc14");
+    expect(pkg.dependencies?.["@whiskeysockets/baileys"]).toBeUndefined();
+    expect(pkg.dependencies?.qrcode).toBeUndefined();
+    expect(lock.packages?.[""]?.dependencies?.["@whiskeysockets/baileys"]).toBeUndefined();
   });
 
-  test("keeps WhatsApp credentials in server-only Supabase tables", async () => {
+  test("keeps Cloud API credentials in server-only deployment secrets", async () => {
     const server = await readFile("src/lib/whatsapp/server.ts", "utf8");
 
-    expect(server).toContain('from("uc_whatsapp_auth_state")');
-    expect(server).toContain("BufferJSON.replacer");
-    expect(server).toContain("BufferJSON.reviver");
-    expect(server).not.toContain("useMultiFileAuthState");
+    expect(server).toContain("process.env.WHATSAPP_CLOUD_ACCESS_TOKEN");
+    expect(server).toContain("process.env.WHATSAPP_CLOUD_APP_SECRET");
+    expect(server).not.toContain('from("uc_whatsapp_auth_state")');
+    expect(server).not.toContain("makeWASocket");
   });
 
-  test("requires authenticated routes and Owner approval for pairing lifecycle", async () => {
+  test("keeps management authenticated and exposes only the signed Meta webhook", async () => {
     const pair = await readFile("src/app/api/whatsapp/pair/route.ts", "utf8");
     const disconnect = await readFile("src/app/api/whatsapp/disconnect/route.ts", "utf8");
     const send = await readFile("src/app/api/whatsapp/send/route.ts", "utf8");
-    const stream = await readFile("src/app/api/whatsapp/stream/route.ts", "utf8");
+    const webhook = await readFile("src/app/api/whatsapp/webhook/route.ts", "utf8");
+    const middleware = await readFile("middleware.ts", "utf8");
 
-    for (const source of [pair, disconnect, send, stream]) {
+    for (const source of [pair, disconnect, send]) {
       expect(source).toContain("requireSession(request)");
     }
     expect(pair).toContain('user.role !== "Owner"');
-    expect(pair).toContain('QRCode.toDataURL(update.qr');
-    expect(pair).toContain('"Content-Type": "text/event-stream"');
-    expect(pair).not.toContain("requestPairingCode");
-    expect(pair).toContain("shouldReconnectWhatsApp(update)");
-    expect(pair).toContain("createUrbanCastleWhatsAppSocket(undefined, handleConnectionUpdate)");
     expect(disconnect).toContain('user.role !== "Owner"');
-    expect(stream).toContain('"Content-Type": "text/event-stream"');
-    expect(stream).toContain("createUrbanCastleWhatsAppSocket");
-    expect(stream).toContain("shouldReconnectWhatsApp(update)");
-    expect(stream).toContain('status: "reconnecting"');
+    expect(webhook).toContain("verifyWhatsAppWebhookSignature");
+    expect(webhook).not.toContain("requireSession");
+    expect(middleware).toContain('"/api/whatsapp/webhook"');
   });
 
   test("sends through the provider before committing the canonical communication", async () => {
@@ -54,9 +50,9 @@ describe("Urban Castle WhatsApp integration", () => {
     expect(centre).toContain("<WhatsAppConnectionPanel");
   });
 
-  test("keeps Baileys external to the Turbopack server bundle", async () => {
+  test("does not carry a WebSocket provider in the Turbopack server bundle", async () => {
     const config = await readFile("next.config.ts", "utf8");
-    expect(config).toContain('serverExternalPackages: ["@whiskeysockets/baileys"]');
+    expect(config).not.toContain("baileys");
   });
 
   test("keeps WhatsApp provider history module-scoped instead of bloating bootstrap", async () => {
@@ -64,10 +60,9 @@ describe("Urban Castle WhatsApp integration", () => {
     const bootstrap = await readFile("src/app/api/bootstrap/route.ts", "utf8");
 
     expect(centre).toContain('fetch("/api/whatsapp/messages?limit=12"');
-    expect(centre).toContain('new EventSource("/api/whatsapp/stream")');
-    expect(centre).toContain('new EventSource("/api/whatsapp/pair")');
-    expect(centre).toContain("WhatsApp linked-device QR code");
-    expect(centre).not.toContain("Link with phone number");
+    expect(centre).not.toContain("EventSource");
+    expect(centre).toContain("Connect the WhatsApp Business Cloud API");
+    expect(centre).toContain("/api/whatsapp/webhook");
     expect(bootstrap).not.toContain("uc_whatsapp_messages");
     expect(bootstrap).not.toContain("uc_whatsapp_auth_state");
   });
@@ -76,16 +71,27 @@ describe("Urban Castle WhatsApp integration", () => {
     const server = await readFile("src/lib/whatsapp/server.ts", "utf8");
 
     expect(server).toContain("loadSendableAttachments");
-    expect(server).toContain("DisconnectReason.restartRequired");
-    expect(server).toContain("shouldReconnectWhatsApp");
-    expect(server).toContain("Object.assign(state.creds as any, update || {})");
-    expect(server).toContain("state.creds.registered = true");
-    expect(server).toContain("await saveCreds();");
+    expect(server).toContain("sendCloudMessage");
     expect(server).toContain('asset.sync_status !== "uploaded"');
     expect(server).toContain('message_type: extracted.messageType');
     expect(server).toContain('direction: "inbound"');
-    expect(server).toContain("getPNForLID");
     expect(server).toContain('direction: "outbound"');
-    expect(server).toContain("sock.ev.on(\"messages.upsert\"");
+    expect(server).toContain("verifyWhatsAppWebhookSignature");
+    expect(server).toContain('transport: "cloud_api"');
+  });
+
+  test("validates Meta webhook tokens and HMAC signatures", async () => {
+    process.env.WHATSAPP_CLOUD_ACCESS_TOKEN = "access";
+    process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID = "phone";
+    process.env.WHATSAPP_CLOUD_VERIFY_TOKEN = "verify-me";
+    process.env.WHATSAPP_CLOUD_APP_SECRET = "app-secret";
+    const { verifyWhatsAppWebhookSignature, verifyWhatsAppWebhookToken } = await import("@/lib/whatsapp/server");
+    const body = JSON.stringify({ object: "whatsapp_business_account" });
+    const signature = `sha256=${createHmac("sha256", "app-secret").update(body).digest("hex")}`;
+
+    expect(verifyWhatsAppWebhookToken("verify-me")).toBe(true);
+    expect(verifyWhatsAppWebhookToken("wrong")).toBe(false);
+    expect(verifyWhatsAppWebhookSignature(body, signature)).toBe(true);
+    expect(verifyWhatsAppWebhookSignature(`${body}x`, signature)).toBe(false);
   });
 });

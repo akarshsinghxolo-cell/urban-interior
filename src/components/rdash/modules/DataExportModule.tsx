@@ -7,7 +7,7 @@ import { MetricCard, EmptyState } from "../primitives";
 import { Button } from "@/components/ui/button";
 import { Download, FileText, Users, Briefcase, CheckCircle2, Wallet, MapPin, Package, Truck, Building2, HardHat, UserCheck, ClipboardList, Phone, Calendar, } from "lucide-react";
 import { toast } from "sonner";
-import { formatINR, formatDate } from "@/lib/rdash/format";
+import { formatINR, formatDate, indiaBusinessDate } from "@/lib/rdash/format";
 import { staffNameForId } from "@/lib/rdash/staff-directory";
 export function DataExportModule() {
     const db = useRDashStore((s) => s.db);
@@ -150,7 +150,7 @@ export function DataExportModule() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `rdash-${opt.id}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `rdash-${opt.id}-${indiaBusinessDate()}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

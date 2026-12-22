@@ -68,7 +68,7 @@ export function CustomerWorkRequiredDraftSection({
 
   const addFromWorkRequired = (source: CustomerWorkRequiredDraft, mode: "areas" | "copy") => {
     const base = newCustomerWorkRequiredDraft(source.siteId);
-    appendDraft(mode === "copy" ? {
+    const draft = mode === "copy" ? {
       ...base,
       title: source.title,
       categoryIds: [...source.categoryIds],
@@ -82,7 +82,18 @@ export function CustomerWorkRequiredDraftSection({
       ...base,
       areaIds: [...source.areaIds],
       priority: source.priority,
+    };
+
+    setWorkRequired((current) => {
+      const sourceIndex = current.findIndex((entry) => entry.id === source.id);
+      if (sourceIndex < 0) return [...current, draft];
+      return [
+        ...current.slice(0, sourceIndex + 1),
+        draft,
+        ...current.slice(sourceIndex + 1),
+      ];
     });
+    setExpandedIds((current) => new Set(current).add(draft.id));
   };
 
   // New drafts are unsaved state — drop them from the array. Existing rows

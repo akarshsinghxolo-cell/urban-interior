@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useRDashStore } from "@/lib/rdash/store";
-import { formatDate, formatINR, titleCase } from "@/lib/rdash/format";
+import { formatDate, formatINR, indiaBusinessDate, titleCase } from "@/lib/rdash/format";
 import {
   canonicalContractorCapabilities,
   contractorGovernanceCapabilityProjection,
@@ -78,7 +78,7 @@ function statusClass(status: string) {
 }
 
 function isoDate() {
-  return new Date().toISOString().slice(0, 10);
+  return indiaBusinessDate();
 }
 
 export function PartnerGovernanceModule({ mode }: { mode: PartnerGovernanceMode }) {

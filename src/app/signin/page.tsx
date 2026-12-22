@@ -4,13 +4,10 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowUpRight,
   Building2,
-  Database,
   Eye,
   EyeOff,
   HardHat,
-  KeyRound,
   Layers,
   type LucideIcon,
   Lock,
@@ -37,26 +34,14 @@ const ROLE_OPTIONS = [
 
 type Mode = "signin" | "request";
 
-interface ConfigHealth {
-  status: string;
-  config: {
-    sessionSecret: "configured" | "dev-fallback" | "missing";
-    supabase: "configured" | "missing";
-    workspaceId: string;
-    ownerEmail: string;
-  };
-  warnings: string[];
-  dataLayer: "supabase";
-}
-
 /* ─────────────────────────────────────────────────────────────────────── */
 /*  Left hero panel content                                                */
 /* ─────────────────────────────────────────────────────────────────────── */
 
 const HERO_STATS: Array<{ label: string; value: string; icon: LucideIcon }> = [
-  { label: "Modules", value: "52", icon: Layers },
-  { label: "Collections", value: "56", icon: Database },
-  { label: "FK rules", value: "178", icon: ShieldCheck },
+  { label: "Workflow", value: "End-to-end", icon: Layers },
+  { label: "Teams", value: "One place", icon: Users },
+  { label: "Access", value: "Role-based", icon: ShieldCheck },
 ];
 
 const HERO_FEATURES: Array<{ title: string; description: string; icon: LucideIcon }> = [
@@ -76,8 +61,8 @@ const HERO_FEATURES: Array<{ title: string; description: string; icon: LucideIco
     icon: Wrench,
   },
   {
-    title: "Data Integrity Engine",
-    description: "178 referential rules, cascade-delete, auto-repair, 100/100 health score.",
+    title: "Connected, dependable records",
+    description: "Customer, site, work and payment details stay linked as the job progresses.",
     icon: ShieldCheck,
   },
 ];
@@ -109,18 +94,11 @@ export default function SignInPage() {
   const [rememberEmail, setRememberEmail] = React.useState(false);  // CRON-FIX: remember email
   const [error, setError] = React.useState("");
   const [success, setSuccess] = React.useState("");
-  const [config, setConfig] = React.useState<ConfigHealth | null>(null);
   const [changelog, setChangelog] = React.useState<ChangelogEntry[]>([]);
   const [activeFeature, setActiveFeature] = React.useState(0);
 
   React.useEffect(() => {
     initAuthFetch();
-    fetch("/api/health/config")
-      .then((r) => r.json())
-      .then((data: ConfigHealth) => setConfig(data))
-      .catch(() => {
-        // Non-fatal — the sign-in form still works without config health.
-      });
     // Fetch the changelog from /api/changelog (reads CHANGELOG.md) so the
     // "What's new" panel stays in sync with actual releases instead of
     // being hardcoded.
@@ -240,8 +218,8 @@ export default function SignInPage() {
             One workspace for the entire&nbsp;build.
           </h1>
           <p className="mt-3 max-w-md text-sm text-primary-foreground/75">
-            CRM, site execution, procurement, finance, field ops and integrity — unified into a single
-            operating drive, with referential integrity enforced across 178 rules.
+            Keep sales, site execution, procurement, finance and field work connected from first enquiry
+            through final payment.
           </p>
 
           {/* Rotating feature highlight */}
@@ -336,7 +314,7 @@ export default function SignInPage() {
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {mode === "signin"
-                    ? "Use your approved Supabase Auth account."
+                    ? "Use your approved work account."
                     : "Create a pending account for owner approval."}
                 </p>
               </div>
@@ -424,42 +402,8 @@ export default function SignInPage() {
               <p className="flex items-center gap-1.5 font-semibold text-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Owner approval required
               </p>
-              <p className="mt-1 leading-relaxed">Login access requires an Owner-approved account linked to an active canonical Staff record. Pending users stay blocked until the Owner approves them.</p>
+              <p className="mt-1 leading-relaxed">The Owner must approve your account before you can sign in. If you are waiting, ask the Owner to review your access request.</p>
             </div>
-
-            {/* Configuration health panel */}
-            {config ? (
-              <div className="mt-3 rounded-lg border border-border/60 bg-background/60 px-3 py-2.5 text-[11px]">
-                <p className="mb-2 flex items-center gap-1.5 font-semibold text-foreground">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                  Configuration health
-                </p>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-                  <ConfigRow
-                    icon={<KeyRound className="h-3 w-3" />}
-                    label="Session"
-                    value={config.config.sessionSecret}
-                    status={config.config.sessionSecret === "configured" ? "ok" : config.config.sessionSecret === "dev-fallback" ? "warn" : "bad"}
-                  />
-                  <ConfigRow
-                    icon={<Database className="h-3 w-3" />}
-                    label="Database"
-                    value={config.config.supabase === "configured" ? "Supabase" : "Missing config"}
-                    status={config.config.supabase === "configured" ? "ok" : "bad"}
-                  />
-                </div>
-                {config.warnings.length > 0 ? (
-                  <ul className="mt-2 space-y-1">
-                    {config.warnings.map((w, i) => (
-                      <li key={i} className="flex items-start gap-1.5 text-amber-600 dark:text-amber-400">
-                        <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-                        <span className="leading-relaxed">{w}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            ) : null}
           </div>
 
           {/* What's new / changelog panel — hidden on very small screens to
@@ -506,17 +450,10 @@ export default function SignInPage() {
             </span>
             <span className="text-muted-foreground/30">·</span>
             <span className="flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3" /> 178 FK rules
+              <ShieldCheck className="h-3 w-3" /> Role-based access
             </span>
             <span className="text-muted-foreground/30">·</span>
-            <a
-              href="https://nextjs.org"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-0.5 transition-colors hover:text-foreground"
-            >
-              Next.js 16 <ArrowUpRight className="h-2.5 w-2.5" />
-            </a>
+            <span className="flex items-center gap-1"><Layers className="h-3 w-3" /> Connected work</span>
           </div>
         </div>
       </div>
@@ -527,22 +464,6 @@ export default function SignInPage() {
 /* ─────────────────────────────────────────────────────────────────────── */
 /*  Sub-components                                                          */
 /* ─────────────────────────────────────────────────────────────────────── */
-
-function ConfigRow({ icon, label, value, status }: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  status: "ok" | "warn" | "bad";
-}) {
-  const color = status === "ok" ? "text-success" : status === "warn" ? "text-amber-600 dark:text-amber-400" : "text-destructive";
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className={color}>{icon}</span>
-      <span className="text-muted-foreground">{label}:</span>
-      <span className={`font-medium ${color}`}>{value}</span>
-    </div>
-  );
-}
 
 function EmailPasswordFields({ email, password, onEmail, onPassword, passwordAutoComplete }: {
   email: string;

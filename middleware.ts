@@ -19,6 +19,7 @@ const PUBLIC = new Set([
   "/api/health/config",
   "/api/changelog",
   "/api/qa/cron",
+  "/api/whatsapp/webhook",
   "/logo.svg",
   "/sw.js",
   "/manifest.json",

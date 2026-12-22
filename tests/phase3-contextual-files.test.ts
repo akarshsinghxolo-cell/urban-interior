@@ -123,6 +123,8 @@ describe("Phase 3 re-audit", () => {
 
   test("procurement, finance, contractor and operations records expose contextual files", async () => {
     const detail = await read("src/components/rdash/DetailPanel.tsx");
+    const partnerFinance = await read("src/components/rdash/detail-panel/PartnerFinanceOverviews.tsx");
+    const detailSurfaces = `${detail}\n${partnerFinance}`;
     const expected = [
       'entityType="purchase_order" entityId={po.id}',
       'entityType="grn" entityId={grn.id}',
@@ -141,7 +143,7 @@ describe("Phase 3 re-audit", () => {
       'entityType="inventory" entityId={inv.id}',
       'entityType="boq" entityId={b.id}',
     ];
-    for (const snippet of expected) expect(detail).toContain(snippet);
+    for (const snippet of expected) expect(detailSurfaces).toContain(snippet);
     const partner = await read("src/components/rdash/modules/PartnerDetailContent.tsx");
     expect(partner).toContain("entityType={kind} entityId={id}");
     expect(detail).toContain('kind="vendor" id={id}');
@@ -150,11 +152,12 @@ describe("Phase 3 re-audit", () => {
 
   test("remaining transaction owners have a natural contextual file surface", async () => {
     const detail = await read("src/components/rdash/DetailPanel.tsx");
+    const partnerFinance = await read("src/components/rdash/detail-panel/PartnerFinanceOverviews.tsx");
     const procurement = await read("src/components/rdash/modules/ProcurementModule.tsx");
     const inventory = await read("src/components/rdash/modules/InventoryModule.tsx");
     expectTokens(detail, ['entityType="quotation_item" entityId={itemFilesId}']);
     expectTokens(detail, ['entityType="boq_item" entityId={boqItemFilesId}']);
-    expectTokens(detail, ['entityType="vendor_rate" entityId={rate.id}']);
+    expectTokens(partnerFinance, ['entityType="vendor_rate" entityId={rate.id}']);
     expectTokens(detail, ['entityType="contractor_bid" entityId={bidFilesId}']);
     expectTokens(detail, ['entityType="contractor_settlement" entityId={s.id}']);
     expectTokens(procurement, ['entityType="vendor_rfq" entityId={rfq.id}']);
@@ -403,8 +406,9 @@ describe("Phase 3 re-audit", () => {
   });
 
   test("vendor payments are first-class drill-through records and file links can navigate newer owners", async () => {
-    const [detail, navigation, uiTypes, partner, persistence] = await Promise.all([
+    const [detail, partnerFinance, navigation, uiTypes, partner, persistence] = await Promise.all([
       read("src/components/rdash/DetailPanel.tsx"),
+      read("src/components/rdash/detail-panel/PartnerFinanceOverviews.tsx"),
       read("src/lib/rdash/detail-navigation.ts"),
       read("src/lib/rdash/store/ui-types.ts"),
       read("src/components/rdash/modules/PartnerDetailContent.tsx"),
@@ -412,8 +416,8 @@ describe("Phase 3 re-audit", () => {
     ]);
     expect(uiTypes).toContain('"vendorPayment"');
     expectTokens(navigation, ["vendorPayment: db.vendorPayments"]);
-    expectTokens(detail, ["function VendorPaymentEntityOverview"]);
-    expectTokens(detail, ['entityType="vendor_payment" entityId={payment.id} title="Payment proof"']);
+    expectTokens(partnerFinance, ["function VendorPaymentEntityOverview"]);
+    expectTokens(partnerFinance, ['entityType="vendor_payment" entityId={payment.id} title="Payment proof"']);
     expect(detail).toContain("attachmentOwnerPanelTarget");
     expectTokens(detail, ['case "measurement_revision"']);
     expectTokens(detail, ['case "thread_message"']);

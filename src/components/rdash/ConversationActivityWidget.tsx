@@ -2,7 +2,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useRDashStore } from "@/lib/rdash/store";
-import { relativeDay } from "@/lib/rdash/format";
+import { indiaBusinessDate, relativeDay } from "@/lib/rdash/format";
 import { MessagesSquare, AtSign, CheckCircle2, Paperclip, Info, TrendingUp, ArrowUpRight } from "lucide-react";
 
 /**
@@ -37,7 +37,7 @@ export function ConversationActivityWidget({ onOpenInbox }: { onOpenInbox?: () =
             const d = new Date(now);
             d.setDate(d.getDate() - i);
             d.setHours(0, 0, 0, 0);
-            const dateStr = d.toISOString().slice(0, 10);
+            const dateStr = indiaBusinessDate(d);
             const next = new Date(d);
             next.setDate(next.getDate() + 1);
             const count = allMessages.filter(({ msg }) => {

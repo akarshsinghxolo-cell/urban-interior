@@ -323,6 +323,8 @@ describe("runtime efficiency hardening", () => {
     expectNoTokens(projected, ["compatibility read"]);
     expectTokens(appShell, ['return scope === "workdesk";']);
     expectNoTokens(appShell, ['scope === "full"']);
+    expectNoTokens(appShell, ["automatic reconciliation", "reconciledSessionRef"]);
+    expect(appShell.match(/reconcileWorkspace\(\)/g)).toHaveLength(1);
   });
 
   test("does not rehydrate unchanged cached modules or auto-rebase conflicts through workspace reads", async () => {

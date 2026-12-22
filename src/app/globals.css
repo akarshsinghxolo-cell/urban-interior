@@ -764,3 +764,15 @@
 /* Dark-mode tweak: ensure pulse strip stays vivid */
 .dark .rd-pulse-strip { box-shadow: 0 10px 30px -10px hsl(218 84% 24% / 0.5); }
 
+/* Keep compact visuals while giving fingers a reliable target on touch devices. */
+@media (pointer: coarse) {
+  :where(button, [data-slot="button"], [role="button"], [role="tab"], [role="menuitem"]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  :where(select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+    min-height: 44px;
+  }
+}
+

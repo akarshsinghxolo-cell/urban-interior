@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notifyCreated } from "@/lib/rdash/notify";
+import { indiaBusinessDate } from "@/lib/rdash/format";
 import { dirtyFormRegistry } from "@/lib/rdash/dirty-form-registry";
 import { useDirtyFormRegistration } from "@/lib/rdash/use-dirty-form-guard";
 import { useRDashStore, type CreateDialogRequest } from "@/lib/rdash/store";
@@ -58,7 +59,7 @@ export function CustomerQuotationDialog({ request, onClose }: {
   const workRequiredIds = Object.keys(selectedAreas);
   const [grouping, setGrouping] = React.useState<"work" | "area">(request.quotationGrouping || "work");
   const [title, setTitle] = React.useState(initialWorkRequired?.title || (initialCustomer ? `${initialCustomer.name}${initialSite ? ` · ${initialSite.name}` : ""}` : ""));
-  const [initialValidUntil] = React.useState(() => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+  const [initialValidUntil] = React.useState(() => indiaBusinessDate(Date.now() + 30 * 86400000));
   const [validUntil, setValidUntil] = React.useState(initialValidUntil);
   const [submitting, setSubmitting] = React.useState(false);
   const [measurementRequest, setMeasurementRequest] = React.useState<MeasurementRequest | null>(null);

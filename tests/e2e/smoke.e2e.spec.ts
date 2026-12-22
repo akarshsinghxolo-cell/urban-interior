@@ -113,7 +113,7 @@ test.describe("customer drawer", () => {
     await expect(dialog.getByPlaceholder("City", { exact: true })).toHaveValue("Kushinagar");
     await expect(dialog.getByPlaceholder("Search address or landmark", { exact: true })).toHaveCount(0);
 
-    const uploadButton = dialog.getByRole("button", { name: "Add photos or files", exact: true });
+    const uploadButton = dialog.getByRole("button", { name: "Add site photos or videos", exact: true });
     await expect(uploadButton).toBeVisible();
     await uploadButton.scrollIntoViewIfNeeded();
     const scrollBody = dialog.locator(".rd-scroll");
@@ -279,18 +279,15 @@ test.describe("customer drawer", () => {
 
     // Walk the canonical CRM tabs (labels carry live counts, e.g. "Sites (1)").
     // Finance and procurement are intentionally not Customer Desk tabs.
-    const tabs: Array<RegExp | string> = [
-      "Overview",
-      /^Sites \(\d+\)$/,
-      /^Tasks \(\d+\)$/,
-      /^Quotations \(\d+\)$/,
-      /^Visits \(\d+\)$/,
-      /^History & notes \(\d+\)$/,
-      /^Files \(\d+\)$/,
-    ];
-    for (const tab of tabs) {
-      await clickDrawerTab(page, tab);
-    }
+    await clickDrawerTab(page, "Overview");
+    await clickDrawerTab(page, /^Sites \(\d+\)$/);
+    await clickDrawerTab(page, "Activity");
+    await clickDrawerTab(page, /^Tasks \(\d+\)$/);
+    await clickDrawerTab(page, /^Visits \(\d+\)$/);
+    await clickDrawerTab(page, /^History & notes \(\d+\)$/);
+    await clickDrawerTab(page, "Sales & quotations");
+    await clickDrawerTab(page, /^Quotations \(\d+\)$/);
+    await clickDrawerTab(page, "Files");
 
     // The drawer must still be open on the final tab with the customer loaded.
     const drawer = recordDrawer(page);

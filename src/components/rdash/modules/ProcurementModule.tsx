@@ -13,7 +13,7 @@ import { OperationsWorkspace, type MetricSpec, type QueueSpec, type RecordRow, t
 import type { ContextAction } from "../ContextMenuHost";
 import { LineItemTable } from "../ThreadPanel";
 import { EntityFilesCard } from "../EntityFilesCard";
-import { formatINR, formatINRShort, formatDate, poStatusStyle, } from "@/lib/rdash/format";
+import { formatINR, formatINRShort, formatDate, indiaBusinessDate, poStatusStyle, } from "@/lib/rdash/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,7 +33,7 @@ interface PoFormState {
     rows: BuilderRow[];
 }
 function todayStr() {
-    return new Date().toISOString().slice(0, 10);
+    return indiaBusinessDate();
 }
 function newBuilderRow(): BuilderRow {
     return {

@@ -12,5 +12,7 @@ test("finance shows a traceable confirmed cash list and truthful balance wording
     await expect(details).toContainText("recorded transactions");
     expect(await details.evaluate(el => el.getBoundingClientRect().right <= innerWidth + 1)).toBe(true);
     await page.goto("/workspace");
+    const insights = page.locator("details").filter({ hasText: "Insights and reports" });
+    await insights.locator("summary").click();
     await expect(page.getByRole("region", { name: "Cash flow forecast" })).toContainText("Recorded net is not your bank balance");
 });

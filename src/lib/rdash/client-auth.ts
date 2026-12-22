@@ -48,14 +48,14 @@ function hashIdentity(value: string) {
   return (hash >>> 0).toString(16);
 }
 
-function decodeSessionIdentity(token: string | null) {
+export function decodeSessionIdentity(token: string | null) {
   if (!token) return "anonymous";
   try {
-    const payloadPart = token.split(".")[1];
+    const payloadPart = token.split(".")[0];
     if (!payloadPart) return "invalid";
     const normalized = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
     const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-    const payload = JSON.parse(window.atob(padded)) as Record<string, unknown>;
+    const payload = JSON.parse(globalThis.atob(padded)) as Record<string, unknown>;
     const stableIdentity = payload.sub || payload.user_id || payload.email;
     if (typeof stableIdentity === "string" && stableIdentity.trim()) {
       return `user:${hashIdentity(stableIdentity.trim().toLowerCase())}`;

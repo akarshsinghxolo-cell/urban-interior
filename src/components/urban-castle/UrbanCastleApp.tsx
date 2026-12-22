@@ -116,55 +116,6 @@ export function UrbanCastleApp({ historyEnabled = true }: { historyEnabled?: boo
   useBrowserHistorySync(historyEnabled);
   useWorkspaceExitGuard();
 
-  const authUser = useRDashStore((s) => s.authUser);
-  const reconcileWorkspace = useRDashStore((s) => s.reconcileWorkspace);
-  const readState = useWorkspaceReadState();
-  const reconciledSessionRef = React.useRef<string | null>(null);
-  const authSessionKey = authUser ? `${authUser.email}:${authUser.expiresAt}` : null;
-
-  React.useEffect(() => {
-    // The bounded Workdesk scope contains every attendance, follow-up, Visit and
-    // recurring-task dependency required by reconciliation. Other narrow scopes
-    // wait until the complete Workdesk reconciliation scope is opened.
-    if (!scopeSupportsReconciliation(readState.scope)) return;
-    if (!authSessionKey || reconciledSessionRef.current === authSessionKey) return;
-    let cancelled = false;
-    let retryTimer: number | null = null;
-    let attempt = 0;
-    const retryDelays = [800, 2_000, 5_000, 15_000];
-
-    const runReconciliation = () => {
-      if (cancelled) return;
-      try {
-        const summary = reconcileWorkspace();
-        reconciledSessionRef.current = authSessionKey;
-        if (summary.total > 0) {
-          toast.success("Workspace reconciled", {
-            description: `${summary.attendance} attendance · ${summary.followups} follow-ups · ${summary.visits} visits · ${summary.recurringTasks} recurring tasks`,
-            duration: 5000,
-          });
-        }
-      } catch (error) {
-        attempt += 1;
-        if (attempt < retryDelays.length) {
-          retryTimer = window.setTimeout(runReconciliation, retryDelays[attempt]);
-          return;
-        }
-        console.error("[UrbanCastleApp] automatic reconciliation exhausted retries:", error);
-        toast.error("Automatic reconciliation could not complete", {
-          description: "The workspace remains available. Use Reconcile to retry after checking the connection.",
-          duration: 7000,
-        });
-      }
-    };
-
-    retryTimer = window.setTimeout(runReconciliation, retryDelays[0]);
-    return () => {
-      cancelled = true;
-      if (retryTimer !== null) window.clearTimeout(retryTimer);
-    };
-  }, [authSessionKey, readState.scope, reconcileWorkspace]);
-
   return (
     <RenewableSessionGate>
       <UploadManagerProvider>

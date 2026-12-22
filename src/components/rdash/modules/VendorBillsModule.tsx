@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OperationsWorkspace, type MetricSpec, type QueueSpec, type RecordRow, type FilterChip, } from "../OperationsWorkspace";
 import type { ContextAction } from "../ContextMenuHost";
-import { vendorBillStatusStyle, formatINRShort, formatDate, } from "@/lib/rdash/format";
+import { vendorBillStatusStyle, formatINRShort, formatDate, indiaBusinessDate, } from "@/lib/rdash/format";
 import { toast } from "sonner";
 import type { VendorBill, Vendor, VendorInvoiceLine } from "@/lib/rdash/types";
 import { applyVendorRateUpdates, vendorRateUpdatesFromVendorBill } from "@/lib/rdash/vendor-rate";
@@ -48,8 +48,8 @@ export function VendorBillsModule({ vendorId }: { vendorId?: string } = {}) {
     const [createInvoiceOpen, setCreateInvoiceOpen] = React.useState(false);
     const [selectedGrnId, setSelectedGrnId] = React.useState("");
     const [vendorInvoiceNo, setVendorInvoiceNo] = React.useState("");
-    const [vendorInvoiceDate, setVendorInvoiceDate] = React.useState(new Date().toISOString().slice(0, 10));
-    const [vendorInvoiceDueDate, setVendorInvoiceDueDate] = React.useState(new Date().toISOString().slice(0, 10));
+    const [vendorInvoiceDate, setVendorInvoiceDate] = React.useState(() => indiaBusinessDate());
+    const [vendorInvoiceDueDate, setVendorInvoiceDueDate] = React.useState(() => indiaBusinessDate());
     const [vendorInvoiceTax, setVendorInvoiceTax] = React.useState("0");
     const [vendorInvoiceLines, setVendorInvoiceLines] = React.useState<VendorInvoiceLine[]>([]);
     const [updateVendorRatesFromInvoice, setUpdateVendorRatesFromInvoice] = React.useState(true);
@@ -144,7 +144,7 @@ export function VendorBillsModule({ vendorId }: { vendorId?: string } = {}) {
             toast.error("File a GRN first. A vendor invoice must be matched to one received delivery.");
             return;
         }
-        const today = new Date().toISOString().slice(0, 10);
+        const today = indiaBusinessDate();
         const initialLines = linesFromGrn(first.id);
         setSelectedGrnId(first.id);
         setVendorInvoiceNo("");

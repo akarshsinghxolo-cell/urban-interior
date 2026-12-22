@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   try {
     // Rate limit: 3 signup requests per IP per hour.
     const ip = clientIp(request);
-    const rl = rateLimit(`signup:${ip}`, 3, 60 * 60);
+    const rl = await rateLimit(`signup:${ip}`, 3, 60 * 60);
     if (!rl.ok) {
       return NextResponse.json(
         { error: "Too many access requests from this address. Please try again later." },

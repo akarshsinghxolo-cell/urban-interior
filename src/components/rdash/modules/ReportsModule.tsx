@@ -9,7 +9,7 @@ import { calculateQuotationMetrics, calculateSalesPipelineMetrics, collectWonWor
 import { useRDashStore, computeJobPnL, allJobPnLs } from "@/lib/rdash/store";
 import type { RDashDatabase } from "@/lib/rdash/types";
 import { MetricCard, StatusBadge, Avatar } from "../primitives";
-import { formatINR, formatINRShort, formatDate, titleCase } from "@/lib/rdash/format";
+import { formatINR, formatINRShort, formatDate, indiaBusinessDate, titleCase } from "@/lib/rdash/format";
 import { BarChart3, TrendingUp, TrendingDown, DollarSign, Users, Package, Clock, Target, MapPin, CheckCircle2, AlertTriangle, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -292,7 +292,7 @@ function ReportsModuleContent({ reportId }: {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `${id}-report-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `${id}-report-${indiaBusinessDate()}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -489,9 +489,6 @@ function ReportsModuleContent({ reportId }: {
     <span>Urban Castle Report · ${esc(generated)}</span>
     <span>Confidential business document</span>
   </div>
-  <script>
-    window.onload = function() { window.print(); };
-  </script>
 </body>
 </html>`;
         const win = window.open("", "_blank", "width=900,height=700");
@@ -502,6 +499,7 @@ function ReportsModuleContent({ reportId }: {
         win.document.open();
         win.document.write(html);
         win.document.close();
+        win.setTimeout(() => win.print(), 0);
         toast.success(`${title} PDF opened in a new window — use "Save as PDF" in the print dialog`);
     };
     return (<div className="flex flex-col gap-5">

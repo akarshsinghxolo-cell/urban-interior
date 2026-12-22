@@ -249,8 +249,11 @@ export function CustomerPortfolioDrawerContent({ customerId }: { customerId: str
             </DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>}
+        <Button size="sm" variant="outline" onClick={() => selectTab("sites")}><Building className="mr-1 h-3.5 w-3.5" />Manage site work</Button>
+        <Button size="sm" variant="outline" onClick={() => selectTab("payments")}><Wallet className="mr-1 h-3.5 w-3.5" />Manage payments</Button>
         <Button size="sm" onClick={() => openCreateDialog({ kind: "quotation", customerId })}><FileText className="mr-1 h-3.5 w-3.5" />Create quotation</Button>
         <Button size="sm" variant="outline" onClick={() => openCreateDialog({ kind: "visit", customerId })}><MapPin className="mr-1 h-3.5 w-3.5" />Schedule visit</Button>
+        <Button size="sm" variant="outline" onClick={() => openActionDialog("record-payment", customerId)}><Wallet className="mr-1 h-3.5 w-3.5" />Add collection milestone</Button>
       </div>
 
       <nav aria-label="Customer sections" className="mt-4 flex flex-wrap gap-1 border-b border-border pb-2">

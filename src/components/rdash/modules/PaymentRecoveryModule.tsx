@@ -4,7 +4,7 @@ import { Wallet, AlertTriangle, CalendarClock, CheckCircle2, MoreHorizontal, Ind
 import { useRDashStore } from "@/lib/rdash/store";
 import { OperationsWorkspace, type MetricSpec, type QueueSpec, type RecordRow, type FilterChip, } from "../OperationsWorkspace";
 import type { ContextAction } from "../ContextMenuHost";
-import { paymentStatusStyle, formatINR, formatINRShort, formatDate, relativeDay, } from "@/lib/rdash/format";
+import { paymentStatusStyle, formatINR, formatINRShort, formatDate, indiaBusinessDate, relativeDay, } from "@/lib/rdash/format";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -63,7 +63,7 @@ export function PaymentRecoveryModule() {
     const openActionDialog = useRDashStore((s) => s.openActionDialog);
     const [filter, setFilter] = React.useState<string>("all");
     const [promiseFor, setPromiseFor] = React.useState<Payment | null>(null);
-    const [promiseDate, setPromiseDate] = React.useState<string>(new Date().toISOString().slice(0, 10));
+    const [promiseDate, setPromiseDate] = React.useState<string>(() => indiaBusinessDate());
     const [reminderFor, setReminderFor] = React.useState<Payment | null>(null);
     const [reminderNote, setReminderNote] = React.useState("");
     // B-2: On mount, refresh overdue statuses so the Overdue queue is populated.
@@ -188,7 +188,7 @@ export function PaymentRecoveryModule() {
                 task_scope: "office",
                 task_type: "followup_call",
                 assigned_staff_id: activeStaffIdForRole(db, ["Accounts / Admin", "Finance"]),
-                due_date: new Date().toISOString().slice(0, 10),
+                due_date: indiaBusinessDate(),
                 notes: reminderNote.trim() || undefined,
             } as any);  // STAGE-6-FIX: payment_id not on Task type
             toast.success(`Reminder task created for ${(reminderFor.customer_name || "Customer")}. No email has been sent automatically.`);
@@ -215,7 +215,7 @@ export function PaymentRecoveryModule() {
             icon: <Handshake className="h-3.5 w-3.5"/>,
             onClick: () => {
                 setPromiseFor(p);
-                setPromiseDate(new Date().toISOString().slice(0, 10));
+                setPromiseDate(indiaBusinessDate());
             },
         },
         // B-4: Send reminder action — available on every overdue payment.

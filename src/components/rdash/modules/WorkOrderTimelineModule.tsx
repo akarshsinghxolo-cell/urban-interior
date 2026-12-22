@@ -7,7 +7,7 @@ import {
     AlertTriangle, Activity, Filter, BarChart3,
 } from "lucide-react";
 import { useRDashStore } from "@/lib/rdash/store";
-import { formatINRShort, formatDate, formatDateTime, relativeDay } from "@/lib/rdash/format";
+import { formatINRShort, formatDate, formatDateTime, indiaBusinessDate, relativeDay } from "@/lib/rdash/format";
 import { cn } from "@/lib/utils";
 import type { AuditLogEntry } from "@/lib/rdash/types";
 import { staffNameForId } from "@/lib/rdash/staff-directory";
@@ -402,7 +402,7 @@ function ScheduleGantt() {
             if (wo.actual_end) dates.push(wo.actual_end);
         });
         if (!dates.length) {
-            const today = new Date().toISOString().slice(0, 10);
+            const today = indiaBusinessDate();
             dates.push(today);
         }
         const minDate = dates.sort()[0];

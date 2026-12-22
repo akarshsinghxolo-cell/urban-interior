@@ -13,12 +13,13 @@ import { customerMaterialOptions } from "@/lib/rdash/customer-material-options";
 import { toast } from "sonner";
 import { indianWhatsAppDialDigits, isValidIndianMobile, sanitizeIndianMobile } from "@/lib/rdash/phone-validation";
 import { notifyCreated } from "@/lib/rdash/notify";
+import { indiaBusinessDate } from "@/lib/rdash/format";
 import { Wallet, Send, BookOpen, Image as ImageIcon, Pin, Layers } from "lucide-react";
 function useCustomer(customerId?: string) {
     const db = useRDashStore((s) => s.db);
     return React.useMemo(() => db.customers.find((p) => p.id === customerId), [db.customers, customerId]);
 }
-const todayIsoDate = () => new Date().toISOString().slice(0, 10);
+const todayIsoDate = () => indiaBusinessDate();
 const PAYMENT_MODES = ["cash", "upi", "cheque", "bank_transfer"] as const;
 export function RecordPaymentDialog({ open, onOpenChange, customerId, defaultIsAdvance }: {
     open: boolean;

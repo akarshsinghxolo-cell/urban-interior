@@ -45,7 +45,9 @@ test("individual types from one combined requirement control rooms and prices in
   };
   const openCustomerQuotations = async () => {
     await openCustomer();
-    await page.getByRole("button", { name: /^Quotations \(/ }).click();
+    const drawer = page.locator('aside[aria-label="Record context panel"]');
+    await drawer.getByRole("button", { name: "Sales & quotations", exact: true }).click();
+    await drawer.getByRole("button", { name: /^Quotations \(/ }).click();
   };
   await openCustomerQuotations();
   await page.getByRole("button", { name: "Work wise quotation", exact: true }).click();
@@ -221,11 +223,11 @@ test("individual types from one combined requirement control rooms and prices in
   await customerPanel.getByRole("button", { name: /^Sites \(/ }).click();
   await customerPanel.getByRole("button", { name: "Capture detailed area", exact: true }).first().click();
   const capture = page.getByRole("dialog", { name: "Capture detailed area", exact: true });
-  const wallpaperLabel = `${wallpaper.name} · ${wallpaperType.name}`;
-  await expect(capture.getByRole("button", { name: `Add ${wallpaperLabel} to Bedroom`, exact: true })).toBeVisible();
-  await capture.getByRole("button", { name: "Add work", exact: true }).first().click();
-  await expect(capture.getByText("Complete the highlighted work item, or remove it if it is not needed.", { exact: true })).toBeVisible();
-  await expect(capture.getByRole("button", { name: "Nothing to save", exact: true })).toBeDisabled();
+  const livingRoom = capture.getByRole("button", { name: /Living Room 1 work item/ });
+  await expect(livingRoom).toBeVisible();
+  await livingRoom.click();
+  await expect(capture.getByText(wallpaper.name, { exact: true }).first()).toBeVisible();
+  await expect(capture.getByText(wallpaperType.name, { exact: true }).first()).toBeVisible();
   await capture.getByRole("button", { name: "Cancel", exact: true }).click();
 
   await openCustomerQuotations();

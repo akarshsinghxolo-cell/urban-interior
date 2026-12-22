@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
   } else {
     // Unauthenticated fallback: the header is spoofable, so cap how often any
     // one caller can trigger the expensive scan (real cron fires once/day).
-    const gate = rateLimit(`qa-cron:${clientIp(request)}`, 6, 60 * 60);
+    const gate = await rateLimit(`qa-cron:${clientIp(request)}`, 6, 60 * 60);
     if (!gate.ok) {
       return NextResponse.json(
         {

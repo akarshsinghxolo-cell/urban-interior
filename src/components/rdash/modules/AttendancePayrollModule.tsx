@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useRDashStore } from "@/lib/rdash/store";
 import { Avatar, MetricCard } from "../primitives";
-import { formatDateTime, formatINR, formatINRShort, formatDate, relativeDay } from "@/lib/rdash/format";
+import { formatDateTime, formatINR, formatINRShort, formatDate, indiaBusinessDate, relativeDay } from "@/lib/rdash/format";
 import { AlertTriangle, Calendar as CalendarIcon, CheckCircle2, Clock, DollarSign, MapPin, Navigation, ShieldCheck, Users, Plus, Wallet, } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,7 +21,7 @@ import type { SalaryAdjustment } from "@/lib/rdash/types";
 import { hasStaffSalaryConfiguration } from "@/lib/rdash/payroll";
 import { canonicalAttendanceRecords } from "@/lib/rdash/attendance-records";
 function ymd(value: Date) {
-    return value.toISOString().slice(0, 10);
+    return indiaBusinessDate(value);
 }
 function currentMonthKey(value = new Date()) {
     return ymd(value).slice(0, 7);

@@ -6,7 +6,7 @@ import {
   sessionCookie,
   signSession,
 } from "@/lib/rdash/server/auth";
-import { rateLimit } from "@/lib/rdash/server/ratelimit";
+import { clientIp, rateLimit } from "@/lib/rdash/server/ratelimit";
 
 export const runtime = "nodejs";
 
@@ -17,11 +17,15 @@ export async function POST(request: NextRequest) {
 
     // Rate limit: 5 login attempts per email per 15 minutes.
     if (email) {
-      const rl = rateLimit(`login:${email}`, 5, 15 * 60);
-      if (!rl.ok) {
+      const [accountLimit, addressLimit] = await Promise.all([
+        rateLimit(`login:account:${email}`, 5, 15 * 60),
+        rateLimit(`login:address:${clientIp(request)}`, 30, 15 * 60),
+      ]);
+      const blocked = !accountLimit.ok ? accountLimit : !addressLimit.ok ? addressLimit : null;
+      if (blocked) {
         return NextResponse.json(
           { error: "Too many sign-in attempts. Please try again later." },
-          { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
+          { status: 429, headers: { "Retry-After": String(blocked.retryAfterSec) } },
         );
       }
     }

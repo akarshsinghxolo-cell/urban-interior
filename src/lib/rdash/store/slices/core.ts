@@ -185,10 +185,8 @@ export function createCoreSlice(ctx: StoreContext): CoreSliceActions {
          * auto-marking absent staff.
          *
          * Safe to call multiple times — each helper is idempotent (no-ops if
-         * there's nothing to do). Hooked into the workspace load flow (when
-         * the secure workspace hydrates) so reconciliations fire even if no
-         * manager ever opens Attendance / Visits / Tasks modules. Also
-         * surfaced via a "Refresh workspace" button in the header.
+         * there's nothing to do). This remains an explicit Owner/Operations
+         * action because loading a workspace must not mutate business records.
          */
         reconcileWorkspace: () => {
             const summary = {

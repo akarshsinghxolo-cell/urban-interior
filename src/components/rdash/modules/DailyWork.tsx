@@ -35,6 +35,17 @@ function EmptyCta({ label, onClick }: { label: string; onClick: () => void }) {
     </button>);
 }
 
+function ProgressiveSection({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+    const [open, setOpen] = React.useState(false);
+    return <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group rounded-[var(--panel-radius)] border border-border bg-card shadow-card">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 hover:bg-accent/20">
+        <span><span className="block text-sm font-bold text-foreground">{title}</span><span className="block text-xs text-muted-foreground">{description}</span></span>
+        <span className="text-xs font-semibold text-primary group-open:hidden">Show</span><span className="hidden text-xs font-semibold text-primary group-open:inline">Hide</span>
+      </summary>
+      {open ? <div className="space-y-6 border-t border-border p-4">{children}</div> : null}
+    </details>;
+}
+
 function DailyKpiBanner() {
     const db = useRDashStore((s) => s.db);
     const setActiveModule = useRDashStore((s) => s.setActiveModule);
@@ -646,6 +657,8 @@ export function DailyWork() {
     }, [db.tasks, db.visits, db.followups]);
     const setActiveModule = useRDashStore((s) => s.setActiveModule);
     const role = useRDashStore((s) => s.authUser?.role || "Unauthenticated");
+    const showBusinessInsights = role === "Owner" || role === "Operations Manager" || role === "Finance";
+    const showTeamInsights = role === "Owner" || role === "Operations Manager";
 
     // ── Operational KPIs (imported from WorkdeskDashboard) ──
     // Reuses openTasks/approvals/blocked/risks/visits already computed above.
@@ -702,47 +715,33 @@ export function DailyWork() {
         <MetricCard label="Pending vendor bills" value={db.vendorBills.filter((b) => b.status === "pending" || b.status === "approved").length} hint="Awaiting payment" tone="warning" icon={<FileText className="h-4 w-4"/>} onClick={() => setActiveModule("vendorBills")}/>
       </section>
 
-      <WorkspaceHealthWidget />
-      <ExceptionDashboard onNavigateAudit={() => setActiveModule("auditLog")} />
+      <TodaysPrioritiesBanner items={todaysPriorities} onSnooze={handleSnooze}/>
+
+      {showBusinessInsights ? <ProgressiveSection title="Insights and reports" description="Business health, finance, trends and team performance">
+          <WorkspaceHealthWidget />
+          <ExceptionDashboard onNavigateAudit={() => setActiveModule("auditLog")} />
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2"><DailyKpiBanner /><ActivityFeedWidget /></div>
+          <div className="grid gap-3 lg:grid-cols-2"><FinancialPositionCard /><TodaysScheduleCard /></div>
+          {showTeamInsights ? <div className="grid grid-cols-1 gap-6 xl:grid-cols-2"><TeamPerformance /><CustomerSatisfaction /></div> : null}
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2"><ProfitabilitySnapshot /><CashFlowForecast /></div>
+          <ConversationActivityWidget onOpenInbox={() => setActiveModule("conversationInbox")}/>
+          <MaterialPriceTracker />
+          <WeeklyThroughputChart data={weeklyThroughput}/>
+      </ProgressiveSection> : null}
+
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <DailyKpiBanner />
-        <ActivityFeedWidget />
+        <QueueSection title="My action queue" icon={<ListTodo className="h-4 w-4 text-primary"/>} records={queueRecords} columns={3} emptyTone="primary" emptyTitle="No active tasks" emptyDescription="Assigned work that needs action will appear here. Create a task to get started." collapsible={false} emptyAction={<EmptyCta label="Create task" onClick={() => openCreateDialog({ kind: "task" })}/>}/>
+        <QueueSection title="Approvals requiring decision" icon={<CheckCircle2 className="h-4 w-4 text-success"/>} records={approvalRecords} columns={3} emptyTone="success" emptyTitle="No pending approvals" emptyDescription="Approval requests that need a decision will appear here. You are all caught up." collapsible={false}/>
       </div>
-      {/* Financial position + Today's schedule (imported from WorkdeskDashboard) */}
-      <div className="grid gap-3 lg:grid-cols-2">
-        <FinancialPositionCard />
-        <TodaysScheduleCard />
-      </div>
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <TeamPerformance />
-        <TodaysPrioritiesBanner items={todaysPriorities} onSnooze={handleSnooze}/>
-      </div>
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <ProfitabilitySnapshot />
-        <CashFlowForecast />
-      </div>
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <ConversationActivityWidget onOpenInbox={() => setActiveModule("conversationInbox")}/>
-        <CustomerSatisfaction />
-      </div>
-      <MaterialPriceTracker />
-      <QueueSection title="My action queue" icon={<ListTodo className="h-4 w-4 text-primary"/>} records={queueRecords} columns={3} emptyTone="primary" emptyTitle="No active tasks" emptyDescription="Assigned work that needs action will appear here. Create a task to get started." collapsible={false} emptyAction={<EmptyCta label="Create task" onClick={() => openCreateDialog({ kind: "task" })}/>}/>
-      <QueueSection title="Approvals requiring decision" icon={<CheckCircle2 className="h-4 w-4 text-success"/>} records={approvalRecords} columns={3} emptyTone="success" emptyTitle="No pending approvals" emptyDescription="Approval requests that need a decision will appear here. You are all caught up." collapsible={false}/>
-      <QueueSection title="Blocked work" icon={<Ban className="h-4 w-4 text-warning"/>} records={blockedRecords} columns={3} emptyTone="warning" emptyTitle="No blocked work" emptyDescription="Unresolved blockers and obstacles will appear here. Nothing is holding up delivery." collapsible={false}/>
-      <QueueSection title="Risk watch" icon={<ShieldAlert className="h-4 w-4 text-destructive"/>} records={riskRecords} columns={3} emptyTone="danger" emptyTitle="No active risks" emptyDescription="Cash, margin, vendor and collection risks will appear here. No risks flagged right now." collapsible={false}/>
-      <QueueSection title="Visits and field execution" icon={<MapPin className="h-4 w-4 text-primary"/>} records={visitRecords} columns={3} emptyTone="primary" emptyTitle="No active visits" emptyDescription="Scheduled, en route and checked-in visits will appear here. Schedule a visit to track field work." collapsible={false} emptyAction={<EmptyCta label="Schedule visit" onClick={() => openCreateDialog({ kind: "visit" })}/>}/>
-      <QueueSection title="Follow-ups" icon={<PhoneCall className="h-4 w-4 text-warning"/>} records={followupRecords} columns={3} emptyTone="warning" emptyTitle="No open follow-ups" emptyDescription="Pending, scheduled and missed follow-ups will appear here. Log a follow-up to stay on top of customers." collapsible={false} emptyAction={<EmptyCta label="Add follow-up" onClick={() => openCreateDialog({ kind: "followup" })}/>}/>
+      <QueueSection title="Blocked work" icon={<Ban className="h-4 w-4 text-warning"/>} records={blockedRecords} columns={3} emptyTone="warning" emptyTitle="No blocked work" emptyDescription="Unresolved blockers and obstacles will appear here. Nothing is holding up delivery." collapsible defaultCollapsed/>
+      <QueueSection title="Risk watch" icon={<ShieldAlert className="h-4 w-4 text-destructive"/>} records={riskRecords} columns={3} emptyTone="danger" emptyTitle="No active risks" emptyDescription="Cash, margin, vendor and collection risks will appear here. No risks flagged right now." collapsible defaultCollapsed/>
+      <QueueSection title="Visits and field execution" icon={<MapPin className="h-4 w-4 text-primary"/>} records={visitRecords} columns={3} emptyTone="primary" emptyTitle="No active visits" emptyDescription="Scheduled, en route and checked-in visits will appear here. Schedule a visit to track field work." collapsible defaultCollapsed emptyAction={<EmptyCta label="Schedule visit" onClick={() => openCreateDialog({ kind: "visit" })}/>}/>
+      <QueueSection title="Follow-ups" icon={<PhoneCall className="h-4 w-4 text-warning"/>} records={followupRecords} columns={3} emptyTone="warning" emptyTitle="No open follow-ups" emptyDescription="Pending, scheduled and missed follow-ups will appear here. Log a follow-up to stay on top of customers." collapsible defaultCollapsed emptyAction={<EmptyCta label="Add follow-up" onClick={() => openCreateDialog({ kind: "followup" })}/>}/>
       {completedToday.length > 0 ? <QueueSection title="Completed today" icon={<CheckCircle2 className="h-4 w-4 text-success"/>} records={completedToday} columns={3} emptyTone="success" emptyTitle="Nothing completed yet today" emptyDescription="Tasks, visits and follow-ups you close today will appear here as a daily throughput summary." collapsible={true} defaultCollapsed={true}/> : null}
       {/* Today's site executions — execution logs filed today, grouped by work order.
           Connects Daily Work to the execution/dispatch/attendance domain so this
           is a real daily command center, not just a tasks/visits/follow-ups queue. */}
-      <TodaySiteExecutionsPanel />
-      <TodayVisitsPanel />
-      <TodayFollowupsDuePanel />
-      <TodayDispatchesPanel />
-      <TodayAttendancePanel />
-      <TodayOverdueInvoicesPanel />
-      <WeeklyThroughputChart data={weeklyThroughput}/>
+      <ProgressiveSection title="More daily records" description="Site updates, visits, dispatches, attendance and overdue invoices"><TodaySiteExecutionsPanel /><TodayVisitsPanel /><TodayFollowupsDuePanel /><TodayDispatchesPanel /><TodayAttendancePanel /><TodayOverdueInvoicesPanel /></ProgressiveSection>
     </div>);
 }
 

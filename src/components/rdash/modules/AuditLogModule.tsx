@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { useRDashStore } from "@/lib/rdash/store";
 import type { AuditLogEntry } from "@/lib/rdash/types";
 import { MetricCard, StatusBadge, Avatar, EmptyState } from "../primitives";
-import { formatDateTime, relativeDay, titleCase } from "@/lib/rdash/format";
+import { formatDateTime, indiaBusinessDate, relativeDay, titleCase } from "@/lib/rdash/format";
 import { History, Search, FileText, Building2, Package, Truck, Wrench, DollarSign, CheckCircle2, AlertTriangle, Bell, Activity, Download, FileJson, BarChart3, X, } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -93,11 +93,11 @@ export function AuditLogModule() {
         if (actorFilter !== "all")
             list = list.filter((e) => e.actor === actorFilter);
         if (dateRange.from) {
-            const fromStr = dateRange.from.toISOString().slice(0, 10);
+            const fromStr = indiaBusinessDate(dateRange.from);
             list = list.filter((e) => e.timestamp.slice(0, 10) >= fromStr);
         }
         if (dateRange.to) {
-            const toStr = dateRange.to.toISOString().slice(0, 10);
+            const toStr = indiaBusinessDate(dateRange.to);
             list = list.filter((e) => e.timestamp.slice(0, 10) <= toStr);
         }
         if (q.trim()) {
@@ -346,7 +346,7 @@ function AuditStats({ entries }: { entries: AuditLogEntry[] }) {
         for (let i = 13; i >= 0; i--) {
             const d = new Date();
             d.setDate(d.getDate() - i);
-            const ds = d.toISOString().slice(0, 10);
+            const ds = indiaBusinessDate(d);
             const count = entries.filter((e) => e.timestamp.slice(0, 10) === ds).length;
             days.push({ day: ds, label: d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }), count });
         }

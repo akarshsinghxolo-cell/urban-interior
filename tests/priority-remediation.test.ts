@@ -214,7 +214,7 @@ describe("priority audit remediation", () => {
     const source = await testFile("src/lib/whatsapp/server.ts").text();
     const sendFunction = source.slice(source.indexOf("export async function sendWhatsAppMessage"));
     expect(sendFunction.indexOf("reserveOutboundSend({")).toBeGreaterThan(-1);
-    expect(sendFunction.indexOf("reserveOutboundSend({")).toBeLessThan(sendFunction.indexOf("sock.sendMessage"));
+    expect(sendFunction.indexOf("reserveOutboundSend({")).toBeLessThan(sendFunction.indexOf("sendCloudMessage(dialDigits"));
     expect(sendFunction).toContain('.eq("comm_send_id", input.commSendId)');
     expect(source).toContain('["sent", "delivered", "read"].includes(existing.status)');
 
